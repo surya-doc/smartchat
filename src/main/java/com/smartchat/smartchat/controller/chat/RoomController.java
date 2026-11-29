@@ -5,9 +5,12 @@ import com.smartchat.smartchat.dto.chat.InviteLinkResponse;
 import com.smartchat.smartchat.dto.chat.JoinRequestResponse;
 import com.smartchat.smartchat.dto.chat.JoinRoomResponse;
 import com.smartchat.smartchat.dto.chat.MessageResponse;
+import com.smartchat.smartchat.dto.chat.PostMessageRequest;
 import com.smartchat.smartchat.dto.chat.RoomResponse;
+import com.smartchat.smartchat.dto.chat.SendMessageRequest;
 import com.smartchat.smartchat.service.chat.MessageService;
 import com.smartchat.smartchat.service.chat.RoomService;
+import com.smartchat.smartchat.service.chat.UnreadService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -25,6 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
 import java.util.List;
+import java.util.Map;
 
 /** {@code @AuthenticationPrincipal} gives the logged-in user; its "username" is the email. */
 @RestController
@@ -34,6 +38,7 @@ public class RoomController {
 
     private final RoomService roomService;
     private final MessageService messageService;
+    private final UnreadService unreadService;
 
     @PostMapping
     public ResponseEntity<RoomResponse> createRoom(@Valid @RequestBody CreateRoomRequest request,
@@ -52,6 +57,18 @@ public class RoomController {
         return roomService.getMyRooms(user.getUsername());
     }
 
+    /** roomId -> unread count for the current user (rooms with nothing unread are omitted). */
+    @GetMapping("/unread")
+    public Map<Long, Long> getUnreadCounts(@AuthenticationPrincipal UserDetails user) {
+        return unreadService.getUnreadCounts(user.getUsername());
+    }
+
+    @PostMapping("/{roomId}/read")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void markRoomRead(@PathVariable Long roomId, @AuthenticationPrincipal UserDetails user) {
+        unreadService.markRoomRead(roomId, user.getUsername());
+    }
+
     @GetMapping("/{roomId}")
     public RoomResponse getRoom(@PathVariable Long roomId, @AuthenticationPrincipal UserDetails user) {
         return roomService.getRoom(roomId, user.getUsername());
@@ -65,6 +82,19 @@ public class RoomController {
     @GetMapping("/{roomId}/messages")
     public List<MessageResponse> getMessages(@PathVariable Long roomId, @AuthenticationPrincipal UserDetails user) {
         return messageService.getRecentMessages(roomId, user.getUsername());
+    }
+
+    /**
+     * REST alternative to STOMP /app/chat.send (scripts, simple clients, testing).
+     * Same service call, so the message is broadcast, rate-limited and sent through the outbox exactly the same way.
+     */
+    @PostMapping("/{roomId}/messages")
+    public ResponseEntity<MessageResponse> postMessage(@PathVariable Long roomId,
+                                                       @Valid @RequestBody PostMessageRequest request,
+                                                       @AuthenticationPrincipal UserDetails user) {
+        MessageResponse message = messageService.sendMessage(
+                new SendMessageRequest(roomId, request.content(), request.replyToId()), user.getUsername());
+        return ResponseEntity.status(HttpStatus.CREATED).body(message);
     }
 
     @GetMapping("/{roomId}/messages/search")
