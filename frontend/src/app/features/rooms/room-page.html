@@ -1,0 +1,133 @@
+@switch (state().status) {
+  @case ('loading') {
+    <div class="center fill"><mat-spinner diameter="36" aria-label="Loading room" /></div>
+  }
+  @case ('error') {
+    <section class="empty-state">
+      <span class="empty-icon" aria-hidden="true"><mat-icon>block</mat-icon></span>
+      <h1>Can't open this room</h1>
+      <p>{{ errorMessage() }}</p>
+      <div class="empty-actions">
+        <a matButton="filled" routerLink="/rooms">Back to rooms</a>
+      </div>
+    </section>
+  }
+  @case ('ready') {
+    @if (room(); as room) {
+      <header class="room-header">
+        <mat-icon class="room-type" aria-hidden="true">{{
+          room.type === 'PRIVATE' ? 'lock' : 'tag'
+        }}</mat-icon>
+        <div class="room-title">
+          <h1>{{ room.name }}</h1>
+          @if (room.description) {
+            <p>{{ room.description }}</p>
+          }
+        </div>
+        @if (room.type === 'PRIVATE') {
+          <button
+            matButton="tonal"
+            (click)="createInvite(room)"
+            [disabled]="creatingInvite()"
+            matTooltip="Copy a link that lets someone join this room"
+          >
+            <mat-icon>person_add</mat-icon> Invite
+          </button>
+        }
+      </header>
+
+      <div class="messages" #scroller (scroll)="onScroll(scroller)" role="log" aria-live="polite">
+        @for (item of items(); track item.message.id) {
+          @if (item.dayLabel) {
+            <div class="day-divider">
+              <span>{{ item.dayLabel }}</span>
+            </div>
+          }
+          <article class="message" [class.grouped]="!item.showHeader">
+            @if (item.showHeader) {
+              <span
+                class="avatar"
+                [style.--hue]="avatarHue(item.message.senderUsername)"
+                aria-hidden="true"
+                >{{ initials(item.message.senderUsername) }}</span
+              >
+            } @else {
+              <time class="side-time" [attr.datetime]="item.message.sentAt">{{
+                item.sentAt | date: 'shortTime'
+              }}</time>
+            }
+            <div class="message-body">
+              @if (item.showHeader) {
+                <div class="message-meta">
+                  <span class="sender" [class.me]="item.message.senderUsername === me()">{{
+                    item.message.senderUsername
+                  }}</span>
+                  <time [attr.datetime]="item.message.sentAt">{{
+                    item.sentAt | date: 'shortTime'
+                  }}</time>
+                </div>
+              }
+              @if (item.message.replyToId && !item.message.isDeleted) {
+                <div class="reply-preview">
+                  <mat-icon aria-hidden="true">reply</mat-icon>
+                  <strong>{{ item.message.replyToSenderUsername }}</strong>
+                  <span>{{ item.message.replyToContent }}</span>
+                </div>
+              }
+              @if (item.message.isDeleted) {
+                <p class="content deleted">This message was deleted.</p>
+              } @else {
+                <p class="content">
+                  <span class="text">{{ item.message.content }}</span>
+                  @if (item.message.isEdited) {
+                    <span class="edited">(edited)</span>
+                  }
+                </p>
+              }
+              @if (item.message.reactions; as reactions) {
+                @if (!item.message.isDeleted) {
+                  <div class="reactions">
+                    @for (reaction of reactions | keyvalue; track reaction.key) {
+                      <span class="reaction">{{ reaction.key }} {{ reaction.value }}</span>
+                    }
+                  </div>
+                }
+              }
+            </div>
+          </article>
+        } @empty {
+          <section class="empty-state small">
+            <span class="empty-icon" aria-hidden="true"><mat-icon>waving_hand</mat-icon></span>
+            <h2>No messages yet</h2>
+            <p>Say hello and get the conversation going.</p>
+          </section>
+        }
+      </div>
+
+      <form class="composer" (ngSubmit)="send()">
+        <textarea
+          [formControl]="draft"
+          cdkTextareaAutosize
+          cdkAutosizeMinRows="1"
+          cdkAutosizeMaxRows="8"
+          [attr.maxlength]="maxLength"
+          [placeholder]="'Message ' + room.name"
+          aria-label="Message"
+          (keydown)="onComposerKeydown($event)"
+        ></textarea>
+        @if (draft.value.length > maxLength - 200) {
+          <span class="char-count">{{ maxLength - draft.value.length }}</span>
+        }
+        <button
+          matIconButton
+          type="submit"
+          class="send"
+          [disabled]="sending() || !draft.value.trim()"
+          aria-label="Send message"
+        >
+          <mat-icon>send</mat-icon>
+        </button>
+      </form>
+    }
+  }
+}

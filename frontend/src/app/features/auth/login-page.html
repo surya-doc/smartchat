@@ -1,0 +1,65 @@
+<main class="auth-page">
+  <section class="auth-card">
+    <header class="auth-header">
+      <span class="brand-mark" aria-hidden="true"><mat-icon>forum</mat-icon></span>
+      <h1>Welcome back</h1>
+      <p>Sign in to continue to SmartChat</p>
+    </header>
+
+    @if (reason() === 'expired') {
+      <p class="banner banner-info" role="status">
+        <mat-icon>schedule</mat-icon> Your session expired. Please sign in again.
+      </p>
+    }
+    @if (serverError(); as message) {
+      <p class="banner banner-error" role="alert"><mat-icon>error</mat-icon> {{ message }}</p>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <mat-form-field appearance="outline">
+        <mat-label>Email</mat-label>
+        <input matInput type="email" formControlName="email" autocomplete="email" />
+        @if (form.controls.email.hasError('required')) {
+          <mat-error>Email is required</mat-error>
+        } @else if (form.controls.email.hasError('email')) {
+          <mat-error>Enter a valid email address</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Password</mat-label>
+        <input
+          matInput
+          [type]="hidePassword() ? 'password' : 'text'"
+          formControlName="password"
+          autocomplete="current-password"
+        />
+        <button
+          matIconButton
+          matSuffix
+          type="button"
+          (click)="hidePassword.set(!hidePassword())"
+          [attr.aria-label]="hidePassword() ? 'Show password' : 'Hide password'"
+        >
+          <mat-icon>{{ hidePassword() ? 'visibility' : 'visibility_off' }}</mat-icon>
+        </button>
+        @if (form.controls.password.hasError('required')) {
+          <mat-error>Password is required</mat-error>
+        }
+      </mat-form-field>
+
+      <button matButton="filled" type="submit" class="auth-submit" [disabled]="submitting()">
+        @if (submitting()) {
+          <mat-spinner diameter="20" aria-label="Signing in" />
+        } @else {
+          Sign in
+        }
+      </button>
+    </form>
+
+    <p class="auth-switch">
+      New to SmartChat?
+      <a routerLink="/register" [queryParams]="{ returnUrl: returnUrl() }">Create an account</a>
+    </p>
+  </section>
+</main>

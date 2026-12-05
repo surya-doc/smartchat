@@ -1,0 +1,90 @@
+<mat-sidenav-container class="shell">
+  <mat-sidenav
+    #drawer
+    class="sidebar"
+    [mode]="isHandset() ? 'over' : 'side'"
+    [opened]="!isHandset()"
+    [fixedInViewport]="isHandset()"
+  >
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><mat-icon>forum</mat-icon></span>
+      <span class="brand-name">SmartChat</span>
+    </div>
+
+    <div class="section-header">
+      <span>Rooms</span>
+      <button
+        matIconButton
+        [matMenuTriggerFor]="addMenu"
+        matTooltip="Create or join a room"
+        aria-label="Create or join a room"
+      >
+        <mat-icon>add</mat-icon>
+      </button>
+      <mat-menu #addMenu="matMenu" xPosition="before">
+        <button mat-menu-item (click)="dialogs.createRoom()">
+          <mat-icon>add_comment</mat-icon><span>Create a room</span>
+        </button>
+        <button mat-menu-item (click)="dialogs.browseRooms()">
+          <mat-icon>travel_explore</mat-icon><span>Browse public rooms</span>
+        </button>
+      </mat-menu>
+    </div>
+
+    @if (store.loading()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Loading rooms" />
+    }
+
+    <mat-nav-list class="room-list" aria-label="Your rooms">
+      @for (room of store.rooms(); track room.id) {
+        <a
+          mat-list-item
+          [routerLink]="['/rooms', room.id]"
+          routerLinkActive
+          #link="routerLinkActive"
+          [activated]="link.isActive"
+          [attr.aria-current]="link.isActive ? 'page' : null"
+        >
+          <mat-icon matListItemIcon>{{ room.type === 'PRIVATE' ? 'lock' : 'tag' }}</mat-icon>
+          <span matListItemTitle [class.has-unread]="store.unreadFor(room.id) > 0">
+            {{ room.name }}
+          </span>
+          @if (store.unreadFor(room.id); as count) {
+            <span matListItemMeta>
+              <span class="unread-badge" [attr.aria-label]="count + ' unread messages'">{{
+                count > 99 ? '99+' : count
+              }}</span>
+            </span>
+          }
+        </a>
+      } @empty {
+        @if (!store.loading()) {
+          <p class="empty-rooms">No rooms yet. Use + to create or join one.</p>
+        }
+      }
+    </mat-nav-list>
+
+    <div class="me">
+      <span class="avatar" [style.--hue]="avatarHue()" aria-hidden="true">{{ initials() }}</span>
+      <div class="me-text">
+        <span class="me-name">{{ username() }}</span>
+        <span class="me-tier">{{ auth.session()?.tier | titlecase }} plan</span>
+      </div>
+      <button matIconButton (click)="auth.logout()" matTooltip="Sign out" aria-label="Sign out">
+        <mat-icon>logout</mat-icon>
+      </button>
+    </div>
+  </mat-sidenav>
+
+  <mat-sidenav-content class="content">
+    @if (isHandset()) {
+      <mat-toolbar class="mobile-bar">
+        <button matIconButton (click)="drawer.toggle()" aria-label="Open rooms menu">
+          <mat-icon>menu</mat-icon>
+        </button>
+        <span>SmartChat</span>
+      </mat-toolbar>
+    }
+    <router-outlet />
+  </mat-sidenav-content>
+</mat-sidenav-container>
