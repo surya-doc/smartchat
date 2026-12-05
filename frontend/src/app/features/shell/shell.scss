@@ -30,9 +30,10 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 20px 20px 12px;
+  padding: 16px 8px 8px 20px;
 
   .brand-name {
+    flex: 1;
     font: var(--mat-sys-title-large);
     font-weight: 600;
     letter-spacing: -0.01em;
@@ -112,6 +113,23 @@
   background: var(--mat-sys-surface);
 }
 
+.connection-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 12px;
+  font: var(--mat-sys-label-large);
+  background: var(--mat-sys-tertiary-container);
+  color: var(--mat-sys-on-tertiary-container);
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+}
+
 .mobile-bar {
   position: sticky;
   top: 0;
@@ -119,4 +137,8 @@
   gap: 8px;
   border-bottom: 1px solid var(--mat-sys-outline-variant);
   background: var(--mat-sys-surface-container-low);
+
+  .mobile-title {
+    flex: 1;
+  }
 }

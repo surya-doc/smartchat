@@ -45,12 +45,14 @@
           }
           <article class="message" [class.grouped]="!item.showHeader">
             @if (item.showHeader) {
-              <span
-                class="avatar"
-                [style.--hue]="avatarHue(item.message.senderUsername)"
-                aria-hidden="true"
-                >{{ initials(item.message.senderUsername) }}</span
-              >
+              <span class="avatar-wrap" aria-hidden="true">
+                <span class="avatar" [style.--hue]="avatarHue(item.message.senderUsername)">{{
+                  initials(item.message.senderUsername)
+                }}</span>
+                @if (presence.isOnline(item.message.senderUsername)) {
+                  <span class="online-dot" title="Online"></span>
+                }
+              </span>
             } @else {
               <time class="side-time" [attr.datetime]="item.message.sentAt">{{
                 item.sentAt | date: 'shortTime'
@@ -101,6 +103,15 @@
             <h2>No messages yet</h2>
             <p>Say hello and get the conversation going.</p>
           </section>
+        }
+      </div>
+
+      <div class="typing" aria-live="polite">
+        @if (typingText(); as text) {
+          <span class="typing-dots" aria-hidden="true"
+            ><span></span><span></span><span></span
+          ></span>
+          {{ text }}
         }
       </div>
 

@@ -15,7 +15,7 @@ A real-time chat platform: public and private rooms, direct messages, replies, r
 - **Horizontal scaling:** WebSocket events fan out through Redis Pub/Sub, so users on different instances still see each other's messages
 - **Rate limiting:** per-user message limit shared by all instances (HTTP 429 + `Retry-After`)
 - **Event pipeline:** messages emit events through a transactional outbox to Kafka; consumers are idempotent, retry with backoff and park poison messages in a dead-letter topic
-- **Unread counts:** per user and room, maintained asynchronously by a Kafka consumer in Redis
+- **Unread counts:** per user and room, maintained asynchronously by a Kafka consumer in Redis and pushed live to every open tab
 - **Notifications:** stored, and pushed live to the user's open sessions
 - **Security:** JWT on REST and on STOMP CONNECT; room membership enforced on every read, write and subscription
 - **Errors:** consistent RFC 9457 ProblemDetail JSON for every failure
@@ -117,6 +117,7 @@ Connect to `/ws` (SockJS) with header `Authorization: Bearer <jwt>` on CONNECT.
 | subscribe | `/topic/presence` | `{ username, online }` |
 | subscribe | `/user/queue/dm` | direct messages |
 | subscribe | `/user/queue/notifications` | notifications |
+| subscribe | `/user/queue/unread` | `{ roomId, count }` whenever your unread count for a room changes |
 | subscribe | `/user/queue/errors` | `{ message }` when a frame is rejected |
 
 ## Roadmap

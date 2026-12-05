@@ -24,6 +24,7 @@ public class WebSocketPublisher {
     public static final String QUEUE_DM = "/queue/dm";
     public static final String QUEUE_NOTIFICATIONS = "/queue/notifications";
     public static final String QUEUE_ERRORS = "/queue/errors";
+    public static final String QUEUE_UNREAD = "/queue/unread";
 
     private final StringRedisTemplate redisTemplate;
     private final JsonMapper jsonMapper;

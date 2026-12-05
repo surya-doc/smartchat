@@ -19,6 +19,7 @@ import org.springframework.kafka.support.KafkaHeaders;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -121,8 +122,8 @@ class KafkaPipelineTests extends IntegrationTestBase {
         long roomId = 900_000 + (System.nanoTime() % 1_000);
         String eventId = UUID.randomUUID().toString();
 
-        boolean first = unreadService.countNewMessage(eventId, roomId, List.of(userId));
-        boolean second = unreadService.countNewMessage(eventId, roomId, List.of(userId)); // Kafka redelivery
+        boolean first = unreadService.countNewMessage(eventId, roomId, Map.of(userId, user.email()));
+        boolean second = unreadService.countNewMessage(eventId, roomId, Map.of(userId, user.email())); // Kafka redelivery
 
         assertThat(first).isTrue();
         assertThat(second).isFalse();

@@ -56,3 +56,39 @@ function dayLabel(date: Date, now: Date): string {
     year: date.getFullYear() === now.getFullYear() ? undefined : 'numeric',
   });
 }
+
+/**
+ * Inserts a new message or replaces an existing one with the same id (edits, deletes and
+ * reactions arrive as the full updated message). Ids grow over time, so they keep the order.
+ */
+export function upsertMessage(messages: ChatMessage[], message: ChatMessage): ChatMessage[] {
+  const index = messages.findIndex((m) => m.id === message.id);
+  if (index >= 0) {
+    const next = [...messages];
+    next[index] = message;
+    return next;
+  }
+  const last = messages[messages.length - 1];
+  return !last || last.id < message.id
+    ? [...messages, message]
+    : [...messages, message].sort((a, b) => a.id - b.id);
+}
+
+/** Adds every message of `incoming` to `current`, newest version winning. */
+export function mergeMessages(current: ChatMessage[], incoming: ChatMessage[]): ChatMessage[] {
+  return incoming.reduce(upsertMessage, current);
+}
+
+/** "alice is typing…", "alice and bob are typing…", "Several people are typing…" */
+export function typingLabel(usernames: string[]): string | null {
+  if (usernames.length === 0) {
+    return null;
+  }
+  if (usernames.length === 1) {
+    return `${usernames[0]} is typing…`;
+  }
+  if (usernames.length === 2) {
+    return `${usernames[0]} and ${usernames[1]} are typing…`;
+  }
+  return 'Several people are typing…';
+}

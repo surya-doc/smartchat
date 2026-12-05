@@ -9,6 +9,7 @@
     <div class="brand">
       <span class="brand-mark" aria-hidden="true"><mat-icon>forum</mat-icon></span>
       <span class="brand-name">SmartChat</span>
+      <app-notification-bell />
     </div>
 
     <div class="section-header">
@@ -65,7 +66,12 @@
     </mat-nav-list>
 
     <div class="me">
-      <span class="avatar" [style.--hue]="avatarHue()" aria-hidden="true">{{ initials() }}</span>
+      <span class="avatar-wrap" aria-hidden="true">
+        <span class="avatar" [style.--hue]="avatarHue()">{{ initials() }}</span>
+        @if (realtime.state() === 'online') {
+          <span class="online-dot"></span>
+        }
+      </span>
       <div class="me-text">
         <span class="me-name">{{ username() }}</span>
         <span class="me-tier">{{ auth.session()?.tier | titlecase }} plan</span>
@@ -82,8 +88,14 @@
         <button matIconButton (click)="drawer.toggle()" aria-label="Open rooms menu">
           <mat-icon>menu</mat-icon>
         </button>
-        <span>SmartChat</span>
+        <span class="mobile-title">SmartChat</span>
+        <app-notification-bell />
       </mat-toolbar>
+    }
+    @if (realtime.state() === 'reconnecting') {
+      <div class="connection-banner" role="status">
+        <mat-icon>cloud_off</mat-icon> Connection lost. Reconnecting…
+      </div>
     }
     <router-outlet />
   </mat-sidenav-content>

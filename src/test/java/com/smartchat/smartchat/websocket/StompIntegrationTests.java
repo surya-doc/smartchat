@@ -6,6 +6,7 @@ import com.smartchat.smartchat.dto.chat.CreateRoomRequest;
 import com.smartchat.smartchat.repository.UserRepository;
 import com.smartchat.smartchat.service.AuthService;
 import com.smartchat.smartchat.service.chat.RoomService;
+import com.smartchat.smartchat.service.chat.UnreadService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,6 +38,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Predicate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -61,6 +63,9 @@ class StompIntegrationTests {
 
     @Autowired
     private RoomService roomService;
+
+    @Autowired
+    private UnreadService unreadService;
 
     @Autowired
     private UserRepository userRepository;
@@ -102,6 +107,31 @@ class StompIntegrationTests {
         assertThat(message).isNotNull();
         assertThat(message.get("content")).isEqualTo("hello room");
         assertThat(message.get("senderUsername")).isEqualTo(owner.username());
+    }
+
+    @Test
+    void unreadCountsArePushedLiveToOtherMembers() throws Exception {
+        User owner = register();
+        User member = register();
+        long roomId = roomService.createRoom(new CreateRoomRequest("Unread room", null, false), owner.email()).getId();
+        roomService.joinRoom(roomId, member.email());
+
+        StompSession memberSession = connect(member.token(), new ErrorCollector());
+        BlockingQueue<Map<String, Object>> unread = subscribe(memberSession, "/user/queue/unread");
+        Predicate<Map<String, Object>> forThisRoom = update -> ((Number) update.get("roomId")).longValue() == roomId;
+
+        StompSession ownerSession = connect(owner.token(), new ErrorCollector());
+        ownerSession.send("/app/chat.send", Map.of("roomId", roomId, "content", "are you there?"));
+
+        // Outbox -> Kafka -> consumer -> Redis -> WebSocket: slower than a direct broadcast.
+        Map<String, Object> update = pollUntil(unread, forThisRoom, 20);
+        assertThat(update).as("the member should be told their new unread count").isNotNull();
+        assertThat(((Number) update.get("count")).longValue()).isEqualTo(1L);
+
+        unreadService.markRoomRead(roomId, member.email());
+        Map<String, Object> cleared = pollUntil(unread, forThisRoom, TIMEOUT_SECONDS);
+        assertThat(cleared).as("reading the room should push a zero count").isNotNull();
+        assertThat(((Number) cleared.get("count")).longValue()).isZero();
     }
 
     @Test
@@ -239,6 +269,21 @@ class StompIntegrationTests {
         });
         Thread.sleep(300); // SUBSCRIBE is asynchronous: give the broker a moment to register it
         return queue;
+    }
+
+    /** Waits for the first queued payload that matches, skipping others (e.g. updates for #general). */
+    private static Map<String, Object> pollUntil(BlockingQueue<Map<String, Object>> queue,
+                                                 Predicate<Map<String, Object>> match,
+                                                 long seconds) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds);
+        long remaining;
+        while ((remaining = deadline - System.nanoTime()) > 0) {
+            Map<String, Object> next = queue.poll(remaining, TimeUnit.NANOSECONDS);
+            if (next != null && match.test(next)) {
+                return next;
+            }
+        }
+        return null;
     }
 
     /** Captures the first ERROR frame or transport failure on a session. */

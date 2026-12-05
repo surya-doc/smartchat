@@ -13,7 +13,11 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
+import { RealtimeService } from '../../core/realtime/realtime.service';
 import { avatarHue, initials } from '../../core/ui/avatar';
+import { NotificationBell } from '../notifications/notification-bell';
+import { NotificationStore } from '../notifications/notification-store';
+import { PresenceStore } from '../presence/presence-store';
 import { RoomDialogs } from '../rooms/room-dialogs';
 import { RoomStore } from '../rooms/room-store';
 
@@ -21,6 +25,7 @@ import { RoomStore } from '../rooms/room-store';
 @Component({
   selector: 'app-shell',
   imports: [
+    NotificationBell,
     TitleCasePipe,
     RouterLink,
     RouterLinkActive,
@@ -34,8 +39,9 @@ import { RoomStore } from '../rooms/room-store';
     MatToolbarModule,
     MatTooltipModule,
   ],
-  // One RoomStore per login. Child pages and dialogs opened from here share it.
-  providers: [RoomStore, RoomDialogs],
+  // One of each per login: created when the shell appears after sign-in, destroyed at logout
+  // (which also closes the WebSocket). Child pages and dialogs opened from here share them.
+  providers: [RealtimeService, RoomStore, PresenceStore, NotificationStore, RoomDialogs],
   templateUrl: './shell.html',
   styleUrl: './shell.scss',
 })
@@ -43,6 +49,7 @@ export class Shell {
   protected readonly auth = inject(AuthService);
   protected readonly store = inject(RoomStore);
   protected readonly dialogs = inject(RoomDialogs);
+  protected readonly realtime = inject(RealtimeService);
 
   protected readonly isHandset = toSignal(
     inject(BreakpointObserver)
