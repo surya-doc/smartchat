@@ -1,0 +1,51 @@
+<h2 mat-dialog-title>Browse public rooms</h2>
+<mat-dialog-content class="browse">
+  <mat-form-field appearance="outline" class="search" subscriptSizing="dynamic">
+    <mat-icon matPrefix>search</mat-icon>
+    <mat-label>Search rooms</mat-label>
+    <input matInput (input)="onSearch($event)" cdkFocusInitial />
+  </mat-form-field>
+
+  @if (rooms() === null) {
+    <div class="center"><mat-spinner diameter="32" aria-label="Loading rooms" /></div>
+  } @else {
+    <ul class="browse-list">
+      @for (room of visibleRooms(); track room.id) {
+        <li class="browse-item">
+          <span class="room-icon" aria-hidden="true"><mat-icon>tag</mat-icon></span>
+          <div class="browse-text">
+            <span class="browse-name">{{ room.name }}</span>
+            @if (room.description) {
+              <span class="browse-description">{{ room.description }}</span>
+            }
+            <span class="browse-meta">Created by {{ room.createdBy }}</span>
+          </div>
+          @if (isMember(room)) {
+            <button matButton="outlined" (click)="open(room)">Open</button>
+          } @else if (isRequested(room)) {
+            <button matButton="outlined" disabled>Requested</button>
+          } @else {
+            <button matButton="filled" (click)="join(room)" [disabled]="joiningId() !== null">
+              @if (joiningId() === room.id) {
+                <mat-spinner diameter="18" aria-label="Joining" />
+              } @else {
+                Join
+              }
+            </button>
+          }
+        </li>
+      } @empty {
+        <li class="browse-empty">
+          @if (query()) {
+            No rooms match "{{ query() }}".
+          } @else {
+            There are no public rooms yet. Create the first one!
+          }
+        </li>
+      }
+    </ul>
+  }
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button matButton mat-dialog-close>Close</button>
+</mat-dialog-actions>

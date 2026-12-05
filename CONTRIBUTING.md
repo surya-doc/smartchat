@@ -3,8 +3,9 @@
 ## Stack
 
 - **Backend:** Java 17, Spring Boot 4, Spring Security (JWT), STOMP over WebSocket, Spring Data JPA, MySQL 8.4, Flyway, Redis, Kafka
-- **Tests:** JUnit 5, Mockito, Testcontainers (real MySQL, Redis and Kafka), MockMvc, Spring's STOMP client, Awaitility
-- **CI:** GitHub Actions (`.github/workflows/ci.yml`) runs `./mvnw verify` on every push
+- **Frontend:** Angular 22 in `frontend/` (standalone components, signals, zoneless), Angular Material 3, RxJS
+- **Tests:** JUnit 5, Mockito, Testcontainers (real MySQL, Redis and Kafka), MockMvc, Spring's STOMP client, Awaitility; Vitest for the frontend
+- **CI:** GitHub Actions (`.github/workflows/ci.yml`) runs `./mvnw verify` and the frontend build and tests on every push
 
 ## Conventions
 
@@ -21,6 +22,15 @@
 - **Config:** everything environment-specific comes from env vars (`application.yml`); local values live in `application-dev.yml`. Personal overrides go in `application-local.yml` (gitignored).
 - **Tests:** API tests extend `IntegrationTestBase` (shared context + MySQL container); each test registers its own users so tests stay independent.
 
+### Frontend (`frontend/`)
+
+- **Structure:** `core/` holds app-wide services (auth, HTTP interceptors, API clients, UI helpers); `features/` holds pages and dialogs grouped by feature. Every route is lazy-loaded.
+- **Components:** standalone, `inject()` instead of constructor parameters, signals for state, `input()`/`output()` functions, built-in control flow (`@if`, `@for`).
+- **State:** small signal-based stores (`RoomStore`). A store that belongs to a logged-in session is provided by `Shell`, so it is discarded on logout.
+- **HTTP:** API calls go through the `core/api` clients. `authInterceptor` adds the JWT and logs out on 401; `errorInterceptor` shows the ProblemDetail `detail` as a snackbar. Pass `skipErrorToast()` when a component shows the error itself (forms).
+- **Forms:** reactive forms with the same rules as the backend DTOs; server field errors are put on the controls with `applyServerErrors`.
+- **Styling:** only Material system variables (`--mat-sys-*`), so light and dark mode both work. Format with Prettier (`npx prettier --write src`).
+
 ## Workflow
 
 - One branch and one pull request per feature, named after what it does: `feature/<functionality>` (e.g. `feature/redis-presence-fanout-rate-limiting`), `fix/<problem>`, `docs/<topic>`.
@@ -32,5 +42,10 @@
 ```bash
 docker compose up -d        # MySQL :3307, Redis :6379, Kafka :9092
 ./mvnw spring-boot:run      # http://localhost:8080 (dev profile)
-./mvnw verify               # all tests (needs Docker for Testcontainers)
+./mvnw verify               # all backend tests (needs Docker for Testcontainers)
+
+cd frontend
+npm install
+npm start                   # http://localhost:4200
+npm test                    # frontend unit tests (Vitest)
 ```

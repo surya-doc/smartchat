@@ -1,0 +1,74 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { TitleCasePipe } from '@angular/common';
+import { Component, computed, inject, viewChild } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
+import { MatListModule } from '@angular/material/list';
+import { MatMenuModule } from '@angular/material/menu';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatSidenav, MatSidenavModule } from '@angular/material/sidenav';
+import { MatToolbarModule } from '@angular/material/toolbar';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { filter, map } from 'rxjs';
+import { AuthService } from '../../core/auth/auth.service';
+import { avatarHue, initials } from '../../core/ui/avatar';
+import { RoomDialogs } from '../rooms/room-dialogs';
+import { RoomStore } from '../rooms/room-store';
+
+/** The logged-in layout: rooms sidebar on the left, the current page on the right. */
+@Component({
+  selector: 'app-shell',
+  imports: [
+    TitleCasePipe,
+    RouterLink,
+    RouterLinkActive,
+    RouterOutlet,
+    MatButtonModule,
+    MatIconModule,
+    MatListModule,
+    MatMenuModule,
+    MatProgressBarModule,
+    MatSidenavModule,
+    MatToolbarModule,
+    MatTooltipModule,
+  ],
+  // One RoomStore per login. Child pages and dialogs opened from here share it.
+  providers: [RoomStore, RoomDialogs],
+  templateUrl: './shell.html',
+  styleUrl: './shell.scss',
+})
+export class Shell {
+  protected readonly auth = inject(AuthService);
+  protected readonly store = inject(RoomStore);
+  protected readonly dialogs = inject(RoomDialogs);
+
+  protected readonly isHandset = toSignal(
+    inject(BreakpointObserver)
+      .observe('(max-width: 768px)')
+      .pipe(map((state) => state.matches)),
+    { initialValue: false },
+  );
+  protected readonly username = computed(() => this.auth.session()?.username ?? '');
+  protected readonly initials = computed(() => initials(this.username()));
+  protected readonly avatarHue = computed(() => avatarHue(this.username()));
+
+  private readonly sidenav = viewChild.required(MatSidenav);
+
+  constructor() {
+    this.store.load();
+
+    // On phones the sidebar covers the page, so close it once the user picks something.
+    inject(Router)
+      .events.pipe(
+        filter((event) => event instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => {
+        if (this.isHandset()) {
+          void this.sidenav().close();
+        }
+      });
+  }
+}

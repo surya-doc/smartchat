@@ -1,0 +1,50 @@
+import { ChatMessage } from '../../core/api/models';
+import { toMessageItems } from './message-list';
+
+function message(id: number, sender: string, sentAt: string): ChatMessage {
+  return {
+    id,
+    content: `message ${id}`,
+    roomId: 1,
+    senderUsername: sender,
+    senderType: 'USER',
+    sentAt,
+    isEdited: false,
+    isDeleted: false,
+    replyToId: null,
+    replyToContent: null,
+    replyToSenderUsername: null,
+    reactions: null,
+  };
+}
+
+describe('toMessageItems', () => {
+  const now = new Date('2026-11-30T18:00:00');
+
+  it('groups quick messages from the same sender under one header', () => {
+    const items = toMessageItems(
+      [
+        message(1, 'alice', '2026-11-30T10:00:00'),
+        message(2, 'alice', '2026-11-30T10:02:00'),
+        message(3, 'bob', '2026-11-30T10:03:00'),
+        message(4, 'bob', '2026-11-30T10:30:00'),
+      ],
+      now,
+    );
+    expect(items.map((item) => item.showHeader)).toEqual([true, false, true, true]);
+  });
+
+  it('labels the first message of each day', () => {
+    const items = toMessageItems(
+      [
+        message(1, 'alice', '2026-11-29T23:59:00'),
+        message(2, 'alice', '2026-11-30T00:01:00'),
+        message(3, 'alice', '2026-11-30T00:02:00'),
+      ],
+      now,
+    );
+    expect(items.map((item) => item.dayLabel)).toEqual(['Yesterday', 'Today', null]);
+    // A new day always starts a new group, even from the same person a minute later.
+    expect(items[1].showHeader).toBe(true);
+  });
+});

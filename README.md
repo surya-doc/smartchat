@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/surya-doc/smartchat/actions/workflows/ci.yml/badge.svg)](https://github.com/surya-doc/smartchat/actions/workflows/ci.yml)
 
-A real-time chat platform: public and private rooms, direct messages, replies, reactions, typing indicators, presence and notifications, built with **Spring Boot 4, STOMP over WebSocket, MySQL, Redis and Kafka**.
+A real-time chat platform: public and private rooms, direct messages, replies, reactions, typing indicators, presence and notifications, built with **Spring Boot 4, STOMP over WebSocket, MySQL, Redis and Kafka** and an **Angular 22** web app.
 
 > 🚧 In active development. See the [roadmap](#roadmap) below.
 
@@ -19,21 +19,23 @@ A real-time chat platform: public and private rooms, direct messages, replies, r
 - **Notifications:** stored, and pushed live to the user's open sessions
 - **Security:** JWT on REST and on STOMP CONNECT; room membership enforced on every read, write and subscription
 - **Errors:** consistent RFC 9457 ProblemDetail JSON for every failure
+- **Web app:** Angular sign-in/sign-up, rooms sidebar with unread badges, create/browse/join rooms, invite links, message history and sending; light and dark mode; works on phones
 
 ## Tech stack
 
 | Layer | Tech |
 |---|---|
 | Backend | Java 17, Spring Boot 4, Spring Security, Spring WebSocket (STOMP), Spring Data JPA |
+| Frontend | Angular 22 (standalone components, signals, zoneless), Angular Material 3, RxJS |
 | Data | MySQL 8.4 with Flyway migrations (`ddl-auto: validate`) |
 | Real-time & state | Redis (Pub/Sub fan-out, presence, rate limiting, cache) |
 | Events | Kafka (transactional outbox, idempotent consumers, retries, DLT) |
-| Tests | JUnit 5, Mockito, Testcontainers, MockMvc |
+| Tests | JUnit 5, Mockito, Testcontainers, MockMvc; Vitest for the frontend |
 | CI | GitHub Actions |
 
 ## Run it locally
 
-Prerequisites: JDK 17+, Docker Desktop.
+Prerequisites: JDK 17+, Docker Desktop, Node.js 22.22+ or 24.15+.
 
 ```bash
 git clone https://github.com/surya-doc/smartchat.git
@@ -44,10 +46,19 @@ docker compose up -d          # MySQL on 3307, Redis on 6379, Kafka on 9092
 
 The API runs on `http://localhost:8080` using the `dev` profile (`src/main/resources/application-dev.yml`).
 
-Run the tests (Docker must be running):
+Start the web app in a second terminal:
 
 ```bash
-./mvnw verify
+cd frontend
+npm install
+npm start                     # http://localhost:4200
+```
+
+Run the tests:
+
+```bash
+./mvnw verify                 # backend (Docker must be running)
+cd frontend && npm test       # frontend unit tests
 ```
 
 ## Configuration
@@ -113,7 +124,8 @@ Connect to `/ws` (SockJS) with header `Authorization: Bearer <jwt>` on CONNECT.
 - [x] Flyway-managed schema, ProblemDetail errors, room-level authorization on REST and STOMP, integration tests, CI
 - [x] Redis: shared presence, rate limiting, caching, cross-instance WebSocket fan-out
 - [x] Kafka: transactional outbox, unread counters, idempotent consumers, retries and a dead-letter topic
-- [ ] Angular + PrimeNG frontend
+- [x] Angular frontend: auth, rooms sidebar with unread badges, create/browse/join rooms, invite links, message history and sending
+- [ ] Live chat screen: STOMP messages, typing indicators, presence, reactions, replies, direct messages
 - [ ] Google sign-in (OAuth2) and Stripe Checkout for Premium
 - [ ] Deployment with a live demo, architecture diagram and API docs (OpenAPI)
 

@@ -1,0 +1,52 @@
+<h2 mat-dialog-title>Create a room</h2>
+<form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <mat-dialog-content class="dialog-form">
+    @if (serverError(); as message) {
+      <p class="banner banner-error" role="alert"><mat-icon>error</mat-icon> {{ message }}</p>
+    }
+
+    <mat-form-field appearance="outline">
+      <mat-label>Room name</mat-label>
+      <input matInput formControlName="name" maxlength="100" cdkFocusInitial />
+      <mat-hint align="end">{{ form.controls.name.value.length }}/100</mat-hint>
+      @if (form.controls.name.hasError('required')) {
+        <mat-error>Give the room a name</mat-error>
+      } @else if (form.controls.name.hasError('minlength')) {
+        <mat-error>Use at least 3 characters</mat-error>
+      } @else if (form.controls.name.hasError('server')) {
+        <mat-error>{{ form.controls.name.getError('server') }}</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Description (optional)</mat-label>
+      <textarea matInput formControlName="description" rows="3" maxlength="500"></textarea>
+      <mat-hint align="end">{{ form.controls.description.value.length }}/500</mat-hint>
+      @if (form.controls.description.hasError('server')) {
+        <mat-error>{{ form.controls.description.getError('server') }}</mat-error>
+      }
+    </mat-form-field>
+
+    <div class="toggle-row">
+      <mat-slide-toggle formControlName="isPrivate">Private room</mat-slide-toggle>
+      <p class="muted">
+        @if (form.controls.isPrivate.value) {
+          Hidden from "Browse". People join with an invite link or a request you approve.
+        } @else {
+          Anyone can find this room and join it.
+        }
+      </p>
+    </div>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button matButton type="button" mat-dialog-close>Cancel</button>
+    <button matButton="filled" type="submit" [disabled]="submitting()">
+      @if (submitting()) {
+        <mat-spinner diameter="18" aria-label="Creating room" />
+      } @else {
+        Create room
+      }
+    </button>
+  </mat-dialog-actions>
+</form>
