@@ -1,0 +1,44 @@
+<button
+  matIconButton
+  [matMenuTriggerFor]="menu"
+  matTooltip="Notifications"
+  [attr.aria-label]="
+    store.unreadCount() ? store.unreadCount() + ' unread notifications' : 'Notifications'
+  "
+>
+  <mat-icon
+    [matBadge]="store.unreadCount() > 9 ? '9+' : store.unreadCount()"
+    [matBadgeHidden]="store.unreadCount() === 0"
+    aria-hidden="false"
+    >notifications</mat-icon
+  >
+</button>
+
+<mat-menu #menu="matMenu" class="notification-menu" xPosition="before">
+  <div
+    class="notification-header"
+    (click)="$event.stopPropagation()"
+    (keydown)="$event.stopPropagation()"
+  >
+    <span>Notifications</span>
+    <button matButton (click)="store.markAllRead()" [disabled]="store.unreadCount() === 0">
+      Mark all read
+    </button>
+  </div>
+  @for (item of store.items(); track item.id) {
+    <button
+      mat-menu-item
+      class="notification-item"
+      [class.unread]="!item.isRead"
+      (click)="store.open(item)"
+    >
+      <mat-icon>{{ icon(item.type) }}</mat-icon>
+      <span class="notification-text">
+        <span class="notification-message">{{ item.message }}</span>
+        <span class="notification-time">{{ timeAgo(item.createdAt) }}</span>
+      </span>
+    </button>
+  } @empty {
+    <p class="notification-empty">You're all caught up.</p>
+  }
+</mat-menu>

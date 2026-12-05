@@ -1,5 +1,5 @@
 import { ChatMessage } from '../../core/api/models';
-import { toMessageItems } from './message-list';
+import { mergeMessages, toMessageItems, typingLabel, upsertMessage } from './message-list';
 
 function message(id: number, sender: string, sentAt: string): ChatMessage {
   return {
@@ -46,5 +46,41 @@ describe('toMessageItems', () => {
     expect(items.map((item) => item.dayLabel)).toEqual(['Yesterday', 'Today', null]);
     // A new day always starts a new group, even from the same person a minute later.
     expect(items[1].showHeader).toBe(true);
+  });
+});
+
+describe('upsertMessage', () => {
+  const base = [
+    message(1, 'alice', '2026-11-30T10:00:00'),
+    message(2, 'bob', '2026-11-30T10:01:00'),
+  ];
+
+  it('appends a new message', () => {
+    expect(
+      upsertMessage(base, message(3, 'alice', '2026-11-30T10:02:00')).map((m) => m.id),
+    ).toEqual([1, 2, 3]);
+  });
+
+  it('replaces an edited message in place', () => {
+    const edited = { ...base[0], content: 'edited', isEdited: true };
+    const result = upsertMessage(base, edited);
+    expect(result.map((m) => m.id)).toEqual([1, 2]);
+    expect(result[0].content).toBe('edited');
+  });
+
+  it('keeps id order when a message arrives late', () => {
+    const live = [message(3, 'alice', '2026-11-30T10:02:00')];
+    expect(mergeMessages(live, base).map((m) => m.id)).toEqual([1, 2, 3]);
+  });
+});
+
+describe('typingLabel', () => {
+  it.each([
+    [[], null],
+    [['alice'], 'alice is typing…'],
+    [['alice', 'bob'], 'alice and bob are typing…'],
+    [['alice', 'bob', 'carol'], 'Several people are typing…'],
+  ])('%j -> %s', (names, expected) => {
+    expect(typingLabel(names)).toBe(expected);
   });
 });

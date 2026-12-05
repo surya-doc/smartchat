@@ -65,3 +65,35 @@ export interface ChatMessage {
 
 /** Unread messages per room id. JSON object keys are strings, e.g. {"1": 3}. */
 export type UnreadCounts = Record<string, number>;
+
+/** /user/queue/unread: the user's new unread total for one room (0 after reading it). */
+export interface UnreadUpdate {
+  roomId: number;
+  count: number;
+}
+
+/** /topic/room.{id}.typing */
+export interface TypingEvent {
+  roomId: number;
+  username: string;
+  typing: boolean;
+}
+
+/** /topic/presence */
+export interface PresenceEvent {
+  username: string;
+  online: boolean;
+}
+
+export type NotificationType =
+  'DIRECT_MESSAGE' | 'JOIN_REQUEST' | 'JOIN_APPROVED' | 'JOIN_REJECTED';
+
+export interface AppNotification {
+  id: number;
+  type: NotificationType;
+  message: string;
+  /** Room id for join notifications, sender's user id for direct messages. */
+  referenceId: number | null;
+  isRead: boolean;
+  createdAt: string;
+}

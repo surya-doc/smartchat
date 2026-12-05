@@ -1,8 +1,8 @@
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { environment } from '../../../environments/environment';
 import { skipErrorToast } from '../http/http-context';
+import { apiUrl } from './api-url';
 import {
   ChatMessage,
   CreateRoomRequest,
@@ -16,7 +16,7 @@ import {
 @Injectable({ providedIn: 'root' })
 export class RoomsApi {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = `${environment.apiUrl}/api/rooms`;
+  private readonly baseUrl = apiUrl('/api/rooms');
 
   myRooms(): Observable<Room[]> {
     return this.http.get<Room[]>(`${this.baseUrl}/mine`);

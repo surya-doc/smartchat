@@ -10,7 +10,8 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
-import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * Keeps unread counts up to date. Runs in the "unread-counters" consumer group: with several
@@ -34,11 +35,12 @@ public class UnreadCounterConsumer {
             return;
         }
 
-        List<Long> recipients = roomMemberRepository
-                .findUserIdsByRoomIdAndStatus(event.roomId(), RoomMember.MemberStatus.ACTIVE)
+        // Everyone in the room except the sender; userId -> email, in a stable order.
+        Map<Long, String> recipients = new LinkedHashMap<>();
+        roomMemberRepository.findContactsByRoomIdAndStatus(event.roomId(), RoomMember.MemberStatus.ACTIVE)
                 .stream()
-                .filter(userId -> !userId.equals(event.senderId()))
-                .toList();
+                .filter(member -> !member.getId().equals(event.senderId()))
+                .forEach(member -> recipients.put(member.getId(), member.getEmail()));
 
         boolean counted = unreadService.countNewMessage(event.eventId(), event.roomId(), recipients);
         if (!counted) {

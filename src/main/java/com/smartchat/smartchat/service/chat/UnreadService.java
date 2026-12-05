@@ -1,7 +1,11 @@
 package com.smartchat.smartchat.service.chat;
 
+import com.smartchat.smartchat.dto.chat.UnreadUpdate;
+import com.smartchat.smartchat.event.UserQueueEvent;
 import com.smartchat.smartchat.service.UserService;
+import com.smartchat.smartchat.websocket.WebSocketPublisher;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.data.redis.core.script.RedisScript;
@@ -9,7 +13,6 @@ import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -19,7 +22,8 @@ import java.util.Map;
  * hash {@code smartchat:unread:{userId}}, field = roomId, value = count.
  * <p>
  * Counts are incremented by the Kafka consumer (asynchronously, so sending a message stays fast)
- * and reset when the user opens the room.
+ * and reset when the user opens the room. Every change is pushed to the user's
+ * {@code /user/queue/unread}, so badges update live in every open tab.
  */
 @Service
 @RequiredArgsConstructor
@@ -32,29 +36,46 @@ public class UnreadService {
      * "add 1 for every recipient" either both happen or neither does. Doing them as separate
      * commands would double-count (or lose) an event when the app crashes in between.
      * KEYS[1] = dedup key, KEYS[2..n] = unread hashes. ARGV[1] = dedup TTL (ms), ARGV[2] = room id.
+     * Returns the new count for each recipient (in KEYS order), or nil for a duplicate event.
      */
-    private static final RedisScript<Long> COUNT_ONCE = new DefaultRedisScript<>("""
+    @SuppressWarnings("rawtypes")
+    private static final RedisScript<List> COUNT_ONCE = new DefaultRedisScript<>("""
             if redis.call('SET', KEYS[1], '1', 'NX', 'PX', ARGV[1]) then
+                local counts = {}
                 for i = 2, #KEYS do
-                    redis.call('HINCRBY', KEYS[i], ARGV[2], 1)
+                    counts[#counts + 1] = redis.call('HINCRBY', KEYS[i], ARGV[2], 1)
                 end
-                return 1
+                return counts
             end
-            return 0
-            """, Long.class);
+            return false
+            """, List.class);
 
     private final StringRedisTemplate redis;
     private final UserService userService;
     private final RoomAccessService roomAccessService;
+    private final ApplicationEventPublisher eventPublisher;
 
-    /** @return false if this event was already counted (a redelivery). */
-    public boolean countNewMessage(String eventId, Long roomId, Collection<Long> recipientIds) {
+    /**
+     * Adds one unread message for each recipient and pushes their new counts.
+     *
+     * @param recipients userId -> email of everyone who hasn't seen the message
+     * @return false if this event was already counted (a redelivery); nothing is pushed then
+     */
+    public boolean countNewMessage(String eventId, Long roomId, Map<Long, String> recipients) {
+        List<Long> userIds = new ArrayList<>(recipients.keySet());
         List<String> keys = new ArrayList<>();
         keys.add("smartchat:processed:unread:" + eventId);
-        recipientIds.forEach(id -> keys.add(unreadKey(id)));
+        userIds.forEach(id -> keys.add(unreadKey(id)));
 
-        Long applied = redis.execute(COUNT_ONCE, keys, String.valueOf(DEDUP_TTL.toMillis()), String.valueOf(roomId));
-        return applied != null && applied == 1L;
+        List<?> newCounts = redis.execute(COUNT_ONCE, keys, String.valueOf(DEDUP_TTL.toMillis()), String.valueOf(roomId));
+        if (newCounts == null) {
+            return false;
+        }
+        for (int i = 0; i < userIds.size() && i < newCounts.size(); i++) {
+            long count = Long.parseLong(String.valueOf(newCounts.get(i)));
+            pushCount(recipients.get(userIds.get(i)), roomId, count);
+        }
+        return true;
     }
 
     /** roomId -> unread count, only for rooms with something unread. */
@@ -71,6 +92,12 @@ public class UnreadService {
         roomAccessService.requireActiveMember(roomId, email);
         Long userId = userService.getByEmail(email).getId();
         redis.opsForHash().delete(unreadKey(userId), String.valueOf(roomId));
+        // Clears the badge in the user's other tabs and devices too.
+        pushCount(email, roomId, 0);
+    }
+
+    private void pushCount(String email, Long roomId, long count) {
+        eventPublisher.publishEvent(new UserQueueEvent(email, WebSocketPublisher.QUEUE_UNREAD, new UnreadUpdate(roomId, count)));
     }
 
     private static String unreadKey(Long userId) {

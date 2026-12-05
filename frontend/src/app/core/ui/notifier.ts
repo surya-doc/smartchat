@@ -13,4 +13,16 @@ export class Notifier {
   error(message: string): void {
     this.snackBar.open(message, 'Dismiss', { duration: 6000, panelClass: 'snack-error' });
   }
+
+  /** A new notification, shown top-right (away from the message box), with an optional action. */
+  info(message: string, action?: { label: string; run: () => void }): void {
+    const ref = this.snackBar.open(message, action?.label, {
+      duration: 5000,
+      horizontalPosition: 'end',
+      verticalPosition: 'top',
+    });
+    if (action) {
+      ref.onAction().subscribe(() => action.run());
+    }
+  }
 }

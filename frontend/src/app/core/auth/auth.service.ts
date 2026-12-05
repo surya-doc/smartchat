@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, map } from 'rxjs';
-import { environment } from '../../../environments/environment';
+import { apiUrl } from '../api/api-url';
 import { AuthResponse, LoginRequest, RegisterRequest } from '../api/models';
 import { skipErrorToast } from '../http/http-context';
 import { jwtExpiryMs } from './jwt';
@@ -26,7 +26,7 @@ export const SESSION_STORAGE_KEY = 'smartchat.session';
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
-  private readonly baseUrl = `${environment.apiUrl}/api/auth`;
+  private readonly baseUrl = apiUrl('/api/auth');
   private expiryTimer?: ReturnType<typeof setTimeout>;
 
   private readonly _session = signal<Session | null>(null);
