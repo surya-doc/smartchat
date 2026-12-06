@@ -1,6 +1,7 @@
 package com.smartchat.smartchat.controller.chat;
 
 import com.smartchat.smartchat.dto.chat.DirectMessageRequest;
+import com.smartchat.smartchat.dto.chat.DmTypingRequest;
 import com.smartchat.smartchat.dto.chat.ErrorMessage;
 import com.smartchat.smartchat.dto.chat.SendMessageRequest;
 import com.smartchat.smartchat.dto.chat.TypingEvent;
@@ -60,6 +61,12 @@ public class ChatController {
         roomAccessService.requireActiveMember(request.roomId(), principal.getName());
         String username = userService.getUsername(principal.getName()); // cached in Redis
         publisher.toRoomTyping(request.roomId(), new TypingEvent(request.roomId(), username, request.typing()));
+    }
+
+    /** "Typing…" in a direct message goes only to the other person. */
+    @MessageMapping("/dm.typing")
+    public void directMessageTyping(@Payload DmTypingRequest request, Principal principal) {
+        directMessageService.sendTyping(request.recipientId(), request.typing(), principal.getName());
     }
 
     /** Expected business errors go back only to the session that sent the frame. */

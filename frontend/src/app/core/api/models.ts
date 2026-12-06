@@ -124,12 +124,26 @@ export interface DirectMessage {
   content: string;
   isRead: boolean;
   sentAt: string;
+  isEdited: boolean | null;
+  isDeleted: boolean | null;
+  replyToId: number | null;
+  replyToContent: string | null;
+  replyToSenderUsername: string | null;
+  reactions: Record<string, number> | null;
+}
+
+/** /user/queue/dm-typing: the other person started or stopped typing to you. */
+export interface DmTypingEvent {
+  userId: number;
+  username: string;
+  typing: boolean;
 }
 
 /** One entry in the direct-messages list. */
 export interface Conversation {
   userId: number;
   username: string;
+  lastMessageId: number;
   lastMessage: string;
   lastSentAt: string;
   lastFromMe: boolean;

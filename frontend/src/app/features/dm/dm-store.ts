@@ -7,7 +7,8 @@ import { AuthService } from '../../core/auth/auth.service';
 import { RealtimeService } from '../../core/realtime/realtime.service';
 
 /**
- * The user's direct-message conversations with unread counts, kept live from /user/queue/dm.
+ * The user's direct-message conversations with unread counts, kept live from /user/queue/dm
+ * (new messages) and /user/queue/dm-updates (edits, deletes, reactions).
  * Provided by the Shell (one per login). The open conversation is kept read, like rooms.
  */
 @Injectable()
@@ -18,6 +19,7 @@ export class DmStore {
   private readonly _conversations = signal<Conversation[]>([]);
   private readonly _activeUserId = signal<number | null>(null);
   private readonly _incoming = new Subject<DirectMessage>();
+  private readonly _updates = new Subject<DirectMessage>();
   private markReadTimer?: ReturnType<typeof setTimeout>;
 
   /** Most recent first. */
@@ -25,6 +27,8 @@ export class DmStore {
   readonly activeUserId = this._activeUserId.asReadonly();
   /** Every DM this user sends or receives, as it happens (including ones sent from their other tabs). */
   readonly incoming = this._incoming.asObservable();
+  /** Changes to existing messages (edited, deleted, reacted to). Never counted as unread. */
+  readonly updates = this._updates.asObservable();
   readonly totalUnread = computed(() =>
     this._conversations().reduce(
       (sum, c) => (c.userId === this._activeUserId() ? sum : sum + c.unreadCount),
@@ -39,10 +43,15 @@ export class DmStore {
       .watch<DirectMessage>('/user/queue/dm')
       .pipe(takeUntilDestroyed())
       .subscribe((message) => this.receive(message));
+    realtime
+      .watch<DirectMessage>('/user/queue/dm-updates')
+      .pipe(takeUntilDestroyed())
+      .subscribe((message) => this.receiveUpdate(message));
     realtime.reconnected.pipe(takeUntilDestroyed()).subscribe(() => this.load());
     inject(DestroyRef).onDestroy(() => {
       clearTimeout(this.markReadTimer);
       this._incoming.complete();
+      this._updates.complete();
     });
   }
 
@@ -69,6 +78,7 @@ export class DmStore {
       const updated: Conversation = {
         userId: otherId,
         username: otherName,
+        lastMessageId: message.id,
         lastMessage: message.content,
         lastSentAt: message.sentAt,
         lastFromMe: fromMe,
@@ -81,6 +91,16 @@ export class DmStore {
       this.scheduleMarkRead(otherId);
     }
     this._incoming.next(message);
+  }
+
+  /** An edited or deleted message: refresh the preview if it's the latest in its conversation. */
+  receiveUpdate(message: DirectMessage): void {
+    this._conversations.update((conversations) =>
+      conversations.map((c) =>
+        c.lastMessageId === message.id ? { ...c, lastMessage: message.content } : c,
+      ),
+    );
+    this._updates.next(message);
   }
 
   /** Called when a conversation opens (userId) or closes (null). */

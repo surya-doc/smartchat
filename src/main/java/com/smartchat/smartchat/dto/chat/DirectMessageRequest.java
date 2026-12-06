@@ -10,6 +10,8 @@ public record DirectMessageRequest(
 
         @NotBlank(message = "Message content is required")
         @Size(max = MessageLimits.MAX_CONTENT_LENGTH, message = "Message is too long")
-        String content
+        String content,
+
+        Long replyToId   // optional: id of a message in the same conversation
 ) {
 }

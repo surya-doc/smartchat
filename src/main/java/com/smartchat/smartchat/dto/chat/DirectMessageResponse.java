@@ -6,6 +6,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.util.Map;
 
 @Data
 @Builder
@@ -20,4 +21,10 @@ public class DirectMessageResponse {
     private String content;
     private Boolean isRead;
     private LocalDateTime sentAt;
+    private Boolean isEdited;
+    private Boolean isDeleted;
+    private Long replyToId;                    // the message being replied to, if any
+    private String replyToContent;             // preview of the replied message
+    private String replyToSenderUsername;
+    private Map<String, Long> reactions;       // e.g. {"👍": 1, "❤️": 2}
 }

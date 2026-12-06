@@ -21,7 +21,11 @@ public class WebSocketPublisher {
 
     public static final String REDIS_CHANNEL = "smartchat:realtime";
 
+    /** New direct messages (they count as unread and can notify). */
     public static final String QUEUE_DM = "/queue/dm";
+    /** Edits, deletes and reactions on existing direct messages (never counted as unread). */
+    public static final String QUEUE_DM_UPDATES = "/queue/dm-updates";
+    public static final String QUEUE_DM_TYPING = "/queue/dm-typing";
     public static final String QUEUE_NOTIFICATIONS = "/queue/notifications";
     public static final String QUEUE_ERRORS = "/queue/errors";
     public static final String QUEUE_UNREAD = "/queue/unread";

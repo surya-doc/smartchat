@@ -94,6 +94,7 @@ POST {{baseUrl}}/api/rooms/{{privateRoom.response.body.$.id}}/join-requests/{{jo
 Authorization: Bearer {{aliceToken}}
 
 ### 13. Alice sends Bob a DM. Send this 21+ times within 10 seconds to hit the rate limit (429)
+# @name aliceDm
 POST {{baseUrl}}/api/dm
 Authorization: Bearer {{aliceToken}}
 Content-Type: application/json
@@ -130,6 +131,47 @@ Authorization: Bearer {{bobToken}}
 
 ### 13f. Older messages in #general: the 50 before message 100
 GET {{baseUrl}}/api/rooms/1/messages?before=100
+Authorization: Bearer {{aliceToken}}
+
+### 13g. Bob replies to Alice's DM, quoting it
+POST {{baseUrl}}/api/dm
+Authorization: Bearer {{bobToken}}
+Content-Type: application/json
+
+{
+  "receiverId": {{aliceDm.response.body.$.senderId}},
+  "content": "Hi Alice!",
+  "replyToId": {{aliceDm.response.body.$.id}}
+}
+
+### 13h. Bob reacts to Alice's DM (send again to remove the reaction)
+POST {{baseUrl}}/api/dm/messages/{{aliceDm.response.body.$.id}}/reactions
+Authorization: Bearer {{bobToken}}
+Content-Type: application/json
+
+{
+  "emoji": "👍"
+}
+
+### 13i. Alice edits her DM (only the sender can; Bob would get 403)
+PUT {{baseUrl}}/api/dm/messages/{{aliceDm.response.body.$.id}}
+Authorization: Bearer {{aliceToken}}
+Content-Type: application/json
+
+{
+  "content": "Hi Bob! (edited)"
+}
+
+### 13j. Bob's conversation with Alice: newest first, 50 per page (add ?before=<id> for older ones)
+GET {{baseUrl}}/api/dm/{{aliceDm.response.body.$.senderId}}
+Authorization: Bearer {{bobToken}}
+
+### 13k. Search Bob's conversation with Alice
+GET {{baseUrl}}/api/dm/{{aliceDm.response.body.$.senderId}}/search?q=hi
+Authorization: Bearer {{bobToken}}
+
+### 13l. Alice deletes her DM: it stays as "This message was deleted."
+DELETE {{baseUrl}}/api/dm/messages/{{aliceDm.response.body.$.id}}
 Authorization: Bearer {{aliceToken}}
 
 ### 14. Bob's unread notifications

@@ -10,7 +10,7 @@ A real-time chat platform: public and private rooms, direct messages, replies, r
 
 - **Auth:** register/login with JWT; every new user joins `#general`
 - **Rooms:** public rooms (join instantly) and private rooms (invite links or admin-approved join requests)
-- **Messaging:** real-time room messages and DMs over STOMP; replies, edit, delete (admins can moderate), emoji reactions, search
+- **Messaging:** real-time room messages and DMs over STOMP; replies, edit, delete (room admins can moderate), emoji reactions, search, typing indicators and paged history in both rooms and DMs
 - **Presence:** online/offline from server-side WebSocket session events, shared across instances in Redis, correct across tabs, and self-healing if an instance crashes
 - **Horizontal scaling:** WebSocket events fan out through Redis Pub/Sub, so users on different instances still see each other's messages
 - **Rate limiting:** per-user message limit shared by all instances (HTTP 429 + `Retry-After`)
@@ -104,8 +104,12 @@ Ready-to-run requests: [`docs/api-examples.http`](docs/api-examples.http) (VS Co
 | POST | `/api/messages/{id}/reactions` | Toggle an emoji reaction |
 | POST | `/api/dm` | Send a direct message |
 | GET | `/api/dm` | My conversations: latest message and unread count per person |
-| GET | `/api/dm/{userId}` | One conversation |
+| GET | `/api/dm/{userId}?before={messageId}` | One conversation, newest first, 50 per page (`before` is optional) |
+| GET | `/api/dm/{userId}/search?q=` | Search one conversation |
 | POST | `/api/dm/{userId}/read` | Mark a conversation as read |
+| PUT | `/api/dm/messages/{id}` | Edit your own DM |
+| DELETE | `/api/dm/messages/{id}` | Delete your own DM |
+| POST | `/api/dm/messages/{id}/reactions` | Toggle an emoji reaction on a DM |
 | GET | `/api/notifications`, `/api/notifications/unread` | Notifications |
 
 ### WebSocket (STOMP)
@@ -115,12 +119,15 @@ Connect to `/ws` (SockJS) with header `Authorization: Bearer <jwt>` on CONNECT.
 | Direction | Destination | Payload |
 |---|---|---|
 | send | `/app/chat.send` | `{ roomId, content, replyToId? }` |
-| send | `/app/dm.send` | `{ receiverId, content }` |
+| send | `/app/dm.send` | `{ receiverId, content, replyToId? }` |
 | send | `/app/chat.typing` | `{ roomId, typing }` |
+| send | `/app/dm.typing` | `{ recipientId, typing }` |
 | subscribe | `/topic/room.{id}` | new or updated message (upsert by `id`) |
 | subscribe | `/topic/room.{id}.typing` | `{ roomId, username, typing }` |
 | subscribe | `/topic/presence` | `{ username, online }` |
-| subscribe | `/user/queue/dm` | direct messages |
+| subscribe | `/user/queue/dm` | new direct messages (sent and received) |
+| subscribe | `/user/queue/dm-updates` | edited, deleted or reacted-to DMs, as the full message |
+| subscribe | `/user/queue/dm-typing` | `{ userId, username, typing }` from the person you're talking to |
 | subscribe | `/user/queue/notifications` | notifications |
 | subscribe | `/user/queue/unread` | `{ roomId, count }` whenever your unread count for a room changes |
 | subscribe | `/user/queue/errors` | `{ message }` when a frame is rejected |
@@ -132,6 +139,7 @@ Connect to `/ws` (SockJS) with header `Authorization: Bearer <jwt>` on CONNECT.
 - [x] Kafka: transactional outbox, unread counters, idempotent consumers, retries and a dead-letter topic
 - [x] Angular frontend: auth, rooms sidebar with unread badges, create/browse/join rooms, invite links, message history and sending
 - [x] Live chat: WebSocket messages, typing, presence, live unread badges, notifications, replies, edits, deletes, reactions, search, history paging, direct messages, join-request approvals
+- [x] Direct messages on par with rooms: replies, edits, deletes, reactions, typing, search and paged history
 - [ ] Google sign-in (OAuth2) and Stripe Checkout for Premium
 - [ ] Deployment with a live demo, architecture diagram and API docs (OpenAPI)
 
