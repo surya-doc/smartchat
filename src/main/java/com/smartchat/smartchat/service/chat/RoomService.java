@@ -70,7 +70,7 @@ public class RoomService {
                 .build());
 
         addMember(room, creator, ADMIN);
-        return toResponse(room);
+        return toResponse(room, ADMIN);
     }
 
     @Transactional(readOnly = true)
@@ -85,8 +85,7 @@ public class RoomService {
     public List<RoomResponse> getMyRooms(String email) {
         return roomMemberRepository.findByUser_EmailAndStatusOrderByJoinedAtAsc(email, ACTIVE)
                 .stream()
-                .map(RoomMember::getRoom)
-                .map(this::toResponse)
+                .map(member -> toResponse(member.getRoom(), member.getRole()))
                 .toList();
     }
 
@@ -94,10 +93,11 @@ public class RoomService {
     public RoomResponse getRoom(Long roomId, String email) {
         Room room = getRoomEntity(roomId);
         // Private rooms are invisible to non-members: 404 instead of 403 so we don't reveal they exist.
-        if (room.getType() != Room.RoomType.PUBLIC && !roomAccessService.isActiveMember(roomId, email)) {
+        RoomMember.MemberRole role = roomAccessService.roleOf(roomId, email).orElse(null);
+        if (room.getType() != Room.RoomType.PUBLIC && role == null) {
             throw new ResourceNotFoundException("Room not found");
         }
-        return toResponse(room);
+        return toResponse(room, role);
     }
 
     public JoinRoomResponse joinRoom(Long roomId, String email) {
@@ -174,7 +174,7 @@ public class RoomService {
 
         addMember(room, user, MEMBER);
         invitation.setStatus(RoomInvitation.InvitationStatus.ACCEPTED); // saved by dirty checking
-        return toResponse(room);
+        return toResponse(room, MEMBER);
     }
 
     @Transactional(readOnly = true)
@@ -288,12 +288,18 @@ public class RoomService {
     }
 
     private RoomResponse toResponse(Room room) {
+        return toResponse(room, null);
+    }
+
+    /** @param role the caller's role, so the UI knows whether to show admin actions (null = not a member) */
+    private RoomResponse toResponse(Room room, RoomMember.MemberRole role) {
         return RoomResponse.builder()
                 .id(room.getId())
                 .name(room.getName())
                 .description(room.getDescription())
                 .type(room.getType().name())
                 .createdBy(room.getCreatedBy().getUsername())
+                .role(role == null ? null : role.name())
                 .build();
     }
 }

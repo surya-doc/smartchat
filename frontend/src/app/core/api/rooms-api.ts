@@ -7,6 +7,7 @@ import {
   ChatMessage,
   CreateRoomRequest,
   InviteLink,
+  JoinRequest,
   JoinRoomResponse,
   Room,
   UnreadCounts,
@@ -38,9 +39,21 @@ export class RoomsApi {
     return this.http.post<JoinRoomResponse>(`${this.baseUrl}/${roomId}/join`, null);
   }
 
-  messages(roomId: number, options: { quiet?: boolean } = {}): Observable<ChatMessage[]> {
+  /** Newest first, 50 at a time; `before` (a message id) fetches the page of older messages. */
+  messages(
+    roomId: number,
+    options: { quiet?: boolean; before?: number } = {},
+  ): Observable<ChatMessage[]> {
     return this.http.get<ChatMessage[]>(`${this.baseUrl}/${roomId}/messages`, {
       context: contextFor(options),
+      params: options.before ? { before: options.before } : {},
+    });
+  }
+
+  search(roomId: number, query: string): Observable<ChatMessage[]> {
+    return this.http.get<ChatMessage[]>(`${this.baseUrl}/${roomId}/messages/search`, {
+      params: { q: query },
+      context: skipErrorToast(),
     });
   }
 
@@ -55,8 +68,38 @@ export class RoomsApi {
     });
   }
 
-  postMessage(roomId: number, content: string): Observable<ChatMessage> {
-    return this.http.post<ChatMessage>(`${this.baseUrl}/${roomId}/messages`, { content });
+  postMessage(roomId: number, content: string, replyToId?: number | null): Observable<ChatMessage> {
+    return this.http.post<ChatMessage>(`${this.baseUrl}/${roomId}/messages`, {
+      content,
+      replyToId: replyToId ?? null,
+    });
+  }
+
+  /** Quiet: the caller decides what to show (JOINED, REQUESTED or an error message). */
+  requestToJoin(roomId: number): Observable<JoinRoomResponse> {
+    return this.http.post<JoinRoomResponse>(`${this.baseUrl}/${roomId}/join`, null, {
+      context: skipErrorToast(),
+    });
+  }
+
+  joinRequests(roomId: number): Observable<JoinRequest[]> {
+    return this.http.get<JoinRequest[]>(`${this.baseUrl}/${roomId}/join-requests`, {
+      context: skipErrorToast(),
+    });
+  }
+
+  approveRequest(roomId: number, requestId: number): Observable<void> {
+    return this.http.post<void>(
+      `${this.baseUrl}/${roomId}/join-requests/${requestId}/approve`,
+      null,
+    );
+  }
+
+  rejectRequest(roomId: number, requestId: number): Observable<void> {
+    return this.http.post<void>(
+      `${this.baseUrl}/${roomId}/join-requests/${requestId}/reject`,
+      null,
+    );
   }
 
   createInvite(roomId: number): Observable<InviteLink> {

@@ -1,5 +1,6 @@
 package com.smartchat.smartchat.service.chat;
 
+import com.smartchat.smartchat.dto.chat.ConversationResponse;
 import com.smartchat.smartchat.dto.chat.DirectMessageRequest;
 import com.smartchat.smartchat.dto.chat.DirectMessageResponse;
 import com.smartchat.smartchat.entity.DirectMessage;
@@ -8,6 +9,7 @@ import com.smartchat.smartchat.entity.User;
 import com.smartchat.smartchat.event.UserQueueEvent;
 import com.smartchat.smartchat.exception.BadRequestException;
 import com.smartchat.smartchat.repository.DirectMessageRepository;
+import com.smartchat.smartchat.repository.DirectMessageRepository.UnreadBySender;
 import com.smartchat.smartchat.service.RateLimiter;
 import com.smartchat.smartchat.service.UserService;
 import com.smartchat.smartchat.websocket.WebSocketPublisher;
@@ -17,6 +19,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -68,6 +72,23 @@ public class DirectMessageService {
         return directMessageRepository.findConversation(user, other)
                 .stream()
                 .map(this::toResponse)
+                .toList();
+    }
+
+    /** The user's conversations, most recent first, with unread counts. */
+    @Transactional(readOnly = true)
+    public List<ConversationResponse> getConversations(String email) {
+        User me = userService.getByEmail(email);
+        Map<Long, Long> unread = directMessageRepository.countUnreadBySender(me.getId()).stream()
+                .collect(Collectors.toMap(UnreadBySender::getSenderId, UnreadBySender::getUnread));
+
+        return directMessageRepository.findLatestPerConversation(me.getId()).stream()
+                .map(latest -> {
+                    boolean fromMe = latest.getSender().getId().equals(me.getId());
+                    User other = fromMe ? latest.getReceiver() : latest.getSender();
+                    return new ConversationResponse(other.getId(), other.getUsername(), latest.getContent(),
+                            latest.getSentAt(), fromMe, unread.getOrDefault(other.getId(), 0L));
+                })
                 .toList();
     }
 

@@ -27,6 +27,8 @@
 - **Structure:** `core/` holds app-wide services (auth, HTTP interceptors, API clients, UI helpers); `features/` holds pages and dialogs grouped by feature. Every route is lazy-loaded.
 - **Components:** standalone, `inject()` instead of constructor parameters, signals for state, `input()`/`output()` functions, built-in control flow (`@if`, `@for`).
 - **State:** small signal-based stores (`RoomStore`). A store that belongs to a logged-in session is provided by `Shell`, so it is discarded on logout.
+- **Real-time:** one STOMP connection per login (`RealtimeService`). Use `realtime.watch(destination)`, which returns an Observable and re-subscribes after a reconnect; listen to `realtime.reconnected` to reload anything missed. Only subscribe to a room topic once the room loaded with a `role` (the server drops the connection on a forbidden SUBSCRIBE).
+- **Per-login services** (`RealtimeService`, `RoomStore`, `DmStore`, `PresenceStore`, `NotificationStore`) are provided by `Shell`. A dialog that needs them must be opened with `injector` set, because MatDialog uses the root injector by default.
 - **HTTP:** API calls go through the `core/api` clients. `authInterceptor` adds the JWT and logs out on 401; `errorInterceptor` shows the ProblemDetail `detail` as a snackbar. Pass `skipErrorToast()` when a component shows the error itself (forms).
 - **Forms:** reactive forms with the same rules as the backend DTOs; server field errors are put on the controls with `applyServerErrors`.
 - **Styling:** only Material system variables (`--mat-sys-*`), so light and dark mode both work. Format with Prettier (`npx prettier --write src`).

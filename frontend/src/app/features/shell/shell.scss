@@ -51,9 +51,13 @@
   color: var(--mat-sys-on-surface-variant);
 }
 
-.room-list {
+.nav-scroll {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+}
+
+.room-list {
   padding: 0 8px;
 
   .has-unread {
@@ -140,5 +144,21 @@
 
   .mobile-title {
     flex: 1;
+  }
+}
+
+.avatar-wrap.small {
+  align-self: center;
+
+  .avatar {
+    width: 24px;
+    height: 24px;
+    font-size: 9px;
+    letter-spacing: -0.02em;
+  }
+
+  .online-dot {
+    width: 9px;
+    height: 9px;
   }
 }

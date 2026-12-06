@@ -1,0 +1,36 @@
+<h2 mat-dialog-title>New message</h2>
+<mat-dialog-content class="new-dm">
+  <mat-form-field appearance="outline" class="search-field" subscriptSizing="dynamic">
+    <mat-icon matPrefix>person_search</mat-icon>
+    <mat-label>Find people by name</mat-label>
+    <input matInput [formControl]="query" cdkFocusInitial autocomplete="off" />
+  </mat-form-field>
+
+  @if (results(); as users) {
+    <ul class="people-list">
+      @for (user of users; track user.id) {
+        <li>
+          <button type="button" class="person" (click)="choose(user)">
+            <span class="avatar-wrap" aria-hidden="true">
+              <span class="avatar" [style.--hue]="avatarHue(user.username)">{{
+                initials(user.username)
+              }}</span>
+              @if (presence.isOnline(user.username)) {
+                <span class="online-dot"></span>
+              }
+            </span>
+            <span class="person-name">{{ user.username }}</span>
+            <mat-icon aria-hidden="true">chevron_right</mat-icon>
+          </button>
+        </li>
+      } @empty {
+        <li class="people-empty">No one matches "{{ query.value }}".</li>
+      }
+    </ul>
+  } @else {
+    <p class="muted people-hint">Start typing a username.</p>
+  }
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button matButton mat-dialog-close>Cancel</button>
+</mat-dialog-actions>

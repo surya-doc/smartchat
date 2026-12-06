@@ -13,4 +13,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
     boolean existsByEmail(String email);
     boolean existsByUsername(String username);
     List<User> findByEmailIn(Collection<String> emails);
-}
+
+    List<User> findTop11ByUsernameContainingIgnoreCaseOrderByUsernameAsc(String fragment);
+}

@@ -1,18 +1,25 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
+import { Subject } from 'rxjs';
 import { NotificationsApi } from '../../core/api/notifications-api';
 import { AppNotification } from '../../core/api/models';
 import { RealtimeService } from '../../core/realtime/realtime.service';
 import { Notifier } from '../../core/ui/notifier';
+import { DmStore } from '../dm/dm-store';
 import { RoomStore } from '../rooms/room-store';
 
 /** Where clicking a notification takes the user, or null if it has nowhere to go (yet). */
 export function notificationLink(notification: AppNotification): unknown[] | null {
+  if (!notification.referenceId) {
+    return null;
+  }
   switch (notification.type) {
     case 'JOIN_REQUEST':
     case 'JOIN_APPROVED':
-      return notification.referenceId ? ['/rooms', notification.referenceId] : null;
+      return ['/rooms', notification.referenceId];
+    case 'DIRECT_MESSAGE':
+      return ['/dm', notification.referenceId]; // referenceId is the sender's user id
     default:
       return null;
   }
@@ -28,9 +35,13 @@ export class NotificationStore {
   private readonly notifier = inject(Notifier);
   private readonly router = inject(Router);
   private readonly rooms = inject(RoomStore);
+  private readonly dms = inject(DmStore);
 
   private readonly _items = signal<AppNotification[]>([]);
+  private readonly _incoming = new Subject<AppNotification>();
   readonly items = this._items.asReadonly();
+  /** New notifications as they arrive, for pages that react to them (e.g. a room's join requests). */
+  readonly incoming = this._incoming.asObservable();
   readonly unreadCount = computed(() => this._items().filter((item) => !item.isRead).length);
 
   constructor() {
@@ -41,6 +52,7 @@ export class NotificationStore {
       .pipe(takeUntilDestroyed())
       .subscribe((notification) => this.receive(notification));
     realtime.reconnected.pipe(takeUntilDestroyed()).subscribe(() => this.load());
+    inject(DestroyRef).onDestroy(() => this._incoming.complete());
   }
 
   receive(notification: AppNotification): void {
@@ -48,9 +60,18 @@ export class NotificationStore {
       notification,
       ...items.filter((item) => item.id !== notification.id),
     ]);
+    this._incoming.next(notification);
     if (notification.type === 'JOIN_APPROVED') {
       // The user is now a member: show the room in the sidebar straight away.
       this.rooms.load({ quiet: true });
+    }
+    if (
+      notification.type === 'DIRECT_MESSAGE' &&
+      notification.referenceId === this.dms.activeUserId()
+    ) {
+      // The user is already looking at that conversation: nothing to announce.
+      this.markRead(notification);
+      return;
     }
     const link = notificationLink(notification);
     this.notifier.info(

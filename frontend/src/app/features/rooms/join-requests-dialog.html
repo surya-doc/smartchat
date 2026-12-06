@@ -1,0 +1,31 @@
+<h2 mat-dialog-title>Requests to join {{ room.name }}</h2>
+<mat-dialog-content>
+  @if (requests(); as list) {
+    <ul class="request-list">
+      @for (request of list; track request.id) {
+        <li>
+          <span class="avatar" [style.--hue]="avatarHue(request.username)" aria-hidden="true">{{
+            initials(request.username)
+          }}</span>
+          <div class="request-text">
+            <strong>{{ request.username }}</strong>
+            <span class="muted">asked {{ timeAgo(request.requestedAt) }}</span>
+          </div>
+          <button matButton (click)="decide(request, false)" [disabled]="busyId() !== null">
+            Decline
+          </button>
+          <button matButton="filled" (click)="decide(request, true)" [disabled]="busyId() !== null">
+            Approve
+          </button>
+        </li>
+      } @empty {
+        <li class="request-empty">No one is waiting to join.</li>
+      }
+    </ul>
+  } @else {
+    <div class="center"><mat-spinner diameter="32" aria-label="Loading requests" /></div>
+  }
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button matButton mat-dialog-close>Done</button>
+</mat-dialog-actions>

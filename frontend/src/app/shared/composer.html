@@ -1,0 +1,36 @@
+@if (replyTo(); as target) {
+  <div class="reply-bar">
+    <mat-icon aria-hidden="true">reply</mat-icon>
+    <span class="reply-text">
+      Replying to <strong>{{ target.username }}</strong>: {{ target.content }}
+    </span>
+    <button matIconButton type="button" (click)="cancelReply.emit()" aria-label="Cancel reply">
+      <mat-icon>close</mat-icon>
+    </button>
+  </div>
+}
+<form class="composer" [class.has-reply]="replyTo()" (ngSubmit)="submit()">
+  <textarea
+    #box
+    [formControl]="draft"
+    cdkTextareaAutosize
+    cdkAutosizeMinRows="1"
+    cdkAutosizeMaxRows="8"
+    [attr.maxlength]="maxLength"
+    [placeholder]="placeholder()"
+    aria-label="Message"
+    (keydown)="onKeydown($event)"
+  ></textarea>
+  @if (draft.value.length > maxLength - 200) {
+    <span class="char-count">{{ maxLength - draft.value.length }}</span>
+  }
+  <button
+    matIconButton
+    type="submit"
+    class="send"
+    [disabled]="sending() || !draft.value.trim()"
+    aria-label="Send message"
+  >
+    <mat-icon>send</mat-icon>
+  </button>
+</form>

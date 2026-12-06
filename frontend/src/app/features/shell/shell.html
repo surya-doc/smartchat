@@ -12,58 +12,105 @@
       <app-notification-bell />
     </div>
 
-    <div class="section-header">
-      <span>Rooms</span>
-      <button
-        matIconButton
-        [matMenuTriggerFor]="addMenu"
-        matTooltip="Create or join a room"
-        aria-label="Create or join a room"
-      >
-        <mat-icon>add</mat-icon>
-      </button>
-      <mat-menu #addMenu="matMenu" xPosition="before">
-        <button mat-menu-item (click)="dialogs.createRoom()">
-          <mat-icon>add_comment</mat-icon><span>Create a room</span>
-        </button>
-        <button mat-menu-item (click)="dialogs.browseRooms()">
-          <mat-icon>travel_explore</mat-icon><span>Browse public rooms</span>
-        </button>
-      </mat-menu>
-    </div>
-
-    @if (store.loading()) {
-      <mat-progress-bar mode="indeterminate" aria-label="Loading rooms" />
-    }
-
-    <mat-nav-list class="room-list" aria-label="Your rooms">
-      @for (room of store.rooms(); track room.id) {
-        <a
-          mat-list-item
-          [routerLink]="['/rooms', room.id]"
-          routerLinkActive
-          #link="routerLinkActive"
-          [activated]="link.isActive"
-          [attr.aria-current]="link.isActive ? 'page' : null"
+    <div class="nav-scroll">
+      <div class="section-header">
+        <span>Rooms</span>
+        <button
+          matIconButton
+          [matMenuTriggerFor]="addMenu"
+          matTooltip="Create or join a room"
+          aria-label="Create or join a room"
         >
-          <mat-icon matListItemIcon>{{ room.type === 'PRIVATE' ? 'lock' : 'tag' }}</mat-icon>
-          <span matListItemTitle [class.has-unread]="store.unreadFor(room.id) > 0">
-            {{ room.name }}
-          </span>
-          @if (store.unreadFor(room.id); as count) {
-            <span matListItemMeta>
-              <span class="unread-badge" [attr.aria-label]="count + ' unread messages'">{{
-                count > 99 ? '99+' : count
-              }}</span>
-            </span>
-          }
-        </a>
-      } @empty {
-        @if (!store.loading()) {
-          <p class="empty-rooms">No rooms yet. Use + to create or join one.</p>
-        }
+          <mat-icon>add</mat-icon>
+        </button>
+        <mat-menu #addMenu="matMenu" xPosition="before">
+          <button mat-menu-item (click)="dialogs.createRoom()">
+            <mat-icon>add_comment</mat-icon><span>Create a room</span>
+          </button>
+          <button mat-menu-item (click)="dialogs.browseRooms()">
+            <mat-icon>travel_explore</mat-icon><span>Browse public rooms</span>
+          </button>
+        </mat-menu>
+      </div>
+
+      @if (store.loading()) {
+        <mat-progress-bar mode="indeterminate" aria-label="Loading rooms" />
       }
-    </mat-nav-list>
+
+      <mat-nav-list class="room-list" aria-label="Your rooms">
+        @for (room of store.rooms(); track room.id) {
+          <a
+            mat-list-item
+            [routerLink]="['/rooms', room.id]"
+            routerLinkActive
+            #link="routerLinkActive"
+            [activated]="link.isActive"
+            [attr.aria-current]="link.isActive ? 'page' : null"
+          >
+            <mat-icon matListItemIcon>{{ room.type === 'PRIVATE' ? 'lock' : 'tag' }}</mat-icon>
+            <span matListItemTitle [class.has-unread]="store.unreadFor(room.id) > 0">
+              {{ room.name }}
+            </span>
+            @if (store.unreadFor(room.id); as count) {
+              <span matListItemMeta>
+                <span class="unread-badge" [attr.aria-label]="count + ' unread messages'">{{
+                  count > 99 ? '99+' : count
+                }}</span>
+              </span>
+            }
+          </a>
+        } @empty {
+          @if (!store.loading()) {
+            <p class="empty-rooms">No rooms yet. Use + to create or join one.</p>
+          }
+        }
+      </mat-nav-list>
+
+      <div class="section-header">
+        <span>Direct messages</span>
+        <button
+          matIconButton
+          (click)="openNewDm()"
+          matTooltip="New message"
+          aria-label="New direct message"
+        >
+          <mat-icon>edit_square</mat-icon>
+        </button>
+      </div>
+      <mat-nav-list class="room-list" aria-label="Direct messages">
+        @for (conversation of dms.conversations(); track conversation.userId) {
+          <a
+            mat-list-item
+            [routerLink]="['/dm', conversation.userId]"
+            routerLinkActive
+            #dmLink="routerLinkActive"
+            [activated]="dmLink.isActive"
+            [attr.aria-current]="dmLink.isActive ? 'page' : null"
+          >
+            <span matListItemIcon class="avatar-wrap small" aria-hidden="true">
+              <span class="avatar" [style.--hue]="hueOf(conversation.username)">{{
+                initialsOf(conversation.username)
+              }}</span>
+              @if (presence.isOnline(conversation.username)) {
+                <span class="online-dot"></span>
+              }
+            </span>
+            <span matListItemTitle [class.has-unread]="dms.unreadFor(conversation.userId) > 0">
+              {{ conversation.username }}
+            </span>
+            @if (dms.unreadFor(conversation.userId); as count) {
+              <span matListItemMeta>
+                <span class="unread-badge" [attr.aria-label]="count + ' unread messages'">{{
+                  count > 99 ? '99+' : count
+                }}</span>
+              </span>
+            }
+          </a>
+        } @empty {
+          <p class="empty-rooms">No conversations yet.</p>
+        }
+      </mat-nav-list>
+    </div>
 
     <div class="me">
       <span class="avatar-wrap" aria-hidden="true">

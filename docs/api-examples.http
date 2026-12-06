@@ -85,7 +85,12 @@ POST {{baseUrl}}/api/rooms/{{privateRoom.response.body.$.id}}/join
 Authorization: Bearer {{bobToken}}
 
 ### 12. Alice sees the pending request
+# @name joinRequests
 GET {{baseUrl}}/api/rooms/{{privateRoom.response.body.$.id}}/join-requests
+Authorization: Bearer {{aliceToken}}
+
+### 12a. Alice approves the first pending request, which notifies Bob
+POST {{baseUrl}}/api/rooms/{{privateRoom.response.body.$.id}}/join-requests/{{joinRequests.response.body.$[0].id}}/approve
 Authorization: Bearer {{aliceToken}}
 
 ### 13. Alice sends Bob a DM. Send this 21+ times within 10 seconds to hit the rate limit (429)
@@ -114,6 +119,18 @@ Authorization: Bearer {{bobToken}}
 ### 13c. Bob opens #general (room 1), resetting its unread count
 POST {{baseUrl}}/api/rooms/1/read
 Authorization: Bearer {{bobToken}}
+
+### 13d. Bob's conversations: latest message and unread count per person
+GET {{baseUrl}}/api/dm
+Authorization: Bearer {{bobToken}}
+
+### 13e. Find people to message by name (no emails in the result)
+GET {{baseUrl}}/api/users/search?q=ali
+Authorization: Bearer {{bobToken}}
+
+### 13f. Older messages in #general: the 50 before message 100
+GET {{baseUrl}}/api/rooms/1/messages?before=100
+Authorization: Bearer {{aliceToken}}
 
 ### 14. Bob's unread notifications
 GET {{baseUrl}}/api/notifications/unread
