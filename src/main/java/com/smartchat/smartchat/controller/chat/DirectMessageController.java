@@ -1,5 +1,6 @@
 package com.smartchat.smartchat.controller.chat;
 
+import com.smartchat.smartchat.dto.chat.ConversationResponse;
 import com.smartchat.smartchat.dto.chat.DirectMessageRequest;
 import com.smartchat.smartchat.dto.chat.DirectMessageResponse;
 import com.smartchat.smartchat.service.chat.DirectMessageService;
@@ -30,6 +31,12 @@ public class DirectMessageController {
     public DirectMessageResponse sendMessage(@Valid @RequestBody DirectMessageRequest request,
                                              @AuthenticationPrincipal UserDetails user) {
         return directMessageService.sendMessage(request, user.getUsername());
+    }
+
+    /** Everyone the user has talked to, most recent first, with unread counts. */
+    @GetMapping
+    public List<ConversationResponse> getConversations(@AuthenticationPrincipal UserDetails user) {
+        return directMessageService.getConversations(user.getUsername());
     }
 
     @GetMapping("/{userId}")

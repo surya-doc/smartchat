@@ -174,4 +174,23 @@ class RoomApiTests extends IntegrationTestBase {
                 .andExpect(jsonPath("$.detail").value("Room not found"))
                 .andExpect(jsonPath("$.timestamp").exists());
     }
+
+    @Test
+    void roomResponsesTellTheCallerTheirRole() throws Exception {
+        TestUser owner = registerUser();
+        TestUser member = registerUser();
+        TestUser outsider = registerUser();
+        long roomId = createRoom(owner, "Roles", false);
+        mockMvc.perform(post("/api/rooms/{id}/join", roomId).header(HttpHeaders.AUTHORIZATION, member.bearer()))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/rooms/{id}", roomId).header(HttpHeaders.AUTHORIZATION, owner.bearer()))
+                .andExpect(jsonPath("$.role").value("ADMIN"));
+        mockMvc.perform(get("/api/rooms/{id}", roomId).header(HttpHeaders.AUTHORIZATION, member.bearer()))
+                .andExpect(jsonPath("$.role").value("MEMBER"));
+        mockMvc.perform(get("/api/rooms/{id}", roomId).header(HttpHeaders.AUTHORIZATION, outsider.bearer()))
+                .andExpect(jsonPath("$.role").doesNotExist());
+        mockMvc.perform(get("/api/rooms/mine").header(HttpHeaders.AUTHORIZATION, owner.bearer()))
+                .andExpect(jsonPath("$[?(@.id == %d)].role".formatted(roomId)).value(hasItem("ADMIN")));
+    }
 }

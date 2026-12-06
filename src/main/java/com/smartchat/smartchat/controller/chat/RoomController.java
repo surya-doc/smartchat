@@ -79,9 +79,12 @@ public class RoomController {
         return roomService.joinRoom(roomId, user.getUsername());
     }
 
+    /** Latest 50 messages, newest first. Pass {@code before=<messageId>} to page back through older ones. */
     @GetMapping("/{roomId}/messages")
-    public List<MessageResponse> getMessages(@PathVariable Long roomId, @AuthenticationPrincipal UserDetails user) {
-        return messageService.getRecentMessages(roomId, user.getUsername());
+    public List<MessageResponse> getMessages(@PathVariable Long roomId,
+                                             @RequestParam(required = false) Long before,
+                                             @AuthenticationPrincipal UserDetails user) {
+        return messageService.getRecentMessages(roomId, user.getUsername(), before);
     }
 
     /**

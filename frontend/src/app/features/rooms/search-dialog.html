@@ -1,0 +1,46 @@
+<h2 mat-dialog-title>Search in #{{ room.name }}</h2>
+<mat-dialog-content class="search-dialog">
+  <mat-form-field appearance="outline" class="search-field" subscriptSizing="dynamic">
+    <mat-icon matPrefix>search</mat-icon>
+    <mat-label>Search messages</mat-label>
+    <input matInput [formControl]="query" cdkFocusInitial autocomplete="off" />
+  </mat-form-field>
+  @if (searching()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+
+  @if (error(); as message) {
+    <p class="banner banner-error"><mat-icon>error</mat-icon> {{ message }}</p>
+  }
+
+  @if (results(); as hits) {
+    <ul class="search-results">
+      @for (hit of hits; track hit.id) {
+        <li>
+          <div class="search-meta">
+            <strong>{{ hit.senderUsername }}</strong>
+            <time [attr.datetime]="hit.sentAt">{{ hit.sentAt | date: 'MMM d, h:mm a' }}</time>
+          </div>
+          <p>
+            @for (part of highlight(hit.content, term()); track $index) {
+              @if (part.match) {
+                <mark>{{ part.text }}</mark>
+              } @else {
+                {{ part.text }}
+              }
+            }
+          </p>
+        </li>
+      } @empty {
+        <li class="search-empty">No messages match "{{ term() }}".</li>
+      }
+    </ul>
+  } @else if (!searching()) {
+    <p class="muted search-hint">
+      Type at least 2 characters. The 50 most recent matches are shown.
+    </p>
+  }
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button matButton mat-dialog-close>Close</button>
+</mat-dialog-actions>

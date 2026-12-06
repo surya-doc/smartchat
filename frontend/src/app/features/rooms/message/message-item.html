@@ -1,0 +1,136 @@
+@let msg = message();
+<article
+  class="message"
+  [class.grouped]="!item().showHeader"
+  [class.editing]="editing()"
+  tabindex="0"
+>
+  @if (item().showHeader) {
+    <span class="avatar-wrap" aria-hidden="true">
+      <span class="avatar" [style.--hue]="avatarHue(msg.senderUsername)">{{
+        initials(msg.senderUsername)
+      }}</span>
+      @if (online()) {
+        <span class="online-dot" title="Online"></span>
+      }
+    </span>
+  } @else {
+    <time class="side-time" [attr.datetime]="msg.sentAt">{{
+      item().sentAt | date: 'shortTime'
+    }}</time>
+  }
+
+  <div class="message-body">
+    @if (item().showHeader) {
+      <div class="message-meta">
+        <span class="sender" [class.me]="mine()">{{ msg.senderUsername }}</span>
+        <time [attr.datetime]="msg.sentAt">{{ item().sentAt | date: 'shortTime' }}</time>
+      </div>
+    }
+    @if (msg.replyToId && !msg.isDeleted) {
+      <div class="reply-preview">
+        <mat-icon aria-hidden="true">reply</mat-icon>
+        <strong>{{ msg.replyToSenderUsername }}</strong>
+        <span>{{ msg.replyToContent }}</span>
+      </div>
+    }
+
+    @if (editing()) {
+      <div class="edit-box">
+        <textarea
+          #editBox
+          [formControl]="editDraft"
+          cdkTextareaAutosize
+          cdkAutosizeMinRows="1"
+          cdkAutosizeMaxRows="10"
+          maxlength="4000"
+          aria-label="Edit message"
+          (keydown)="onEditKeydown($event)"
+        ></textarea>
+        <div class="edit-actions">
+          <span class="muted">Enter to save · Esc to cancel</span>
+          <button matButton type="button" (click)="cancelEdit()">Cancel</button>
+          <button
+            matButton="filled"
+            type="button"
+            (click)="saveEdit()"
+            [disabled]="editDraft.invalid"
+          >
+            Save
+          </button>
+        </div>
+      </div>
+    } @else if (msg.isDeleted) {
+      <p class="content deleted">This message was deleted.</p>
+    } @else {
+      <p class="content">
+        <span class="text">{{ msg.content }}</span>
+        @if (msg.isEdited) {
+          <span class="edited">(edited)</span>
+        }
+      </p>
+    }
+
+    @if (msg.reactions; as reactions) {
+      @if (!msg.isDeleted && (reactions | keyvalue).length) {
+        <div class="reactions">
+          @for (reaction of reactions | keyvalue; track reaction.key) {
+            <button
+              type="button"
+              class="reaction"
+              [disabled]="!actions()"
+              (click)="react.emit({ message: msg, emoji: reaction.key })"
+              [attr.aria-label]="
+                reaction.key + ' ' + reaction.value + ', click to add or remove yours'
+              "
+            >
+              {{ reaction.key }} {{ reaction.value }}
+            </button>
+          }
+        </div>
+      }
+    }
+  </div>
+
+  @if (actions() && !msg.isDeleted && !editing()) {
+    <div class="message-actions" role="toolbar" aria-label="Message actions">
+      <button
+        matIconButton
+        [matMenuTriggerFor]="emojiMenu"
+        matTooltip="React"
+        aria-label="Add a reaction"
+      >
+        <mat-icon>add_reaction</mat-icon>
+      </button>
+      <button matIconButton (click)="reply.emit(msg)" matTooltip="Reply" aria-label="Reply">
+        <mat-icon>reply</mat-icon>
+      </button>
+      @if (mine()) {
+        <button matIconButton (click)="startEdit()" matTooltip="Edit" aria-label="Edit message">
+          <mat-icon>edit</mat-icon>
+        </button>
+      }
+      @if (mine() || canModerate()) {
+        <button
+          matIconButton
+          (click)="remove.emit(msg)"
+          matTooltip="Delete"
+          aria-label="Delete message"
+        >
+          <mat-icon>delete</mat-icon>
+        </button>
+      }
+    </div>
+    <mat-menu #emojiMenu="matMenu" class="emoji-menu">
+      @for (emoji of quickReactions; track emoji) {
+        <button
+          mat-menu-item
+          (click)="react.emit({ message: msg, emoji })"
+          [attr.aria-label]="'React with ' + emoji"
+        >
+          {{ emoji }}
+        </button>
+      }
+    </mat-menu>
+  }
+</article>

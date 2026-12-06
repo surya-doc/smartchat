@@ -96,4 +96,45 @@ class DirectMessageApiTests extends IntegrationTestBase {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.content").exists());
     }
+
+    @Test
+    void conversationListShowsLatestMessageAndUnreadCountPerPerson() throws Exception {
+        TestUser alice = registerUser();
+        TestUser bob = registerUser();
+        TestUser carol = registerUser();
+        long aliceId = userRepository.findByEmail(alice.email()).orElseThrow().getId();
+        long bobId = userRepository.findByEmail(bob.email()).orElseThrow().getId();
+        long carolId = userRepository.findByEmail(carol.email()).orElseThrow().getId();
+
+        sendDm(alice, bobId, "hi bob");
+        sendDm(alice, bobId, "are you there?");
+        sendDm(bob, aliceId, "yes!");
+        sendDm(carol, bobId, "hello from carol");
+
+        // Newest conversation first; unread counts only what the other person sent.
+        mockMvc.perform(get("/api/dm").header(HttpHeaders.AUTHORIZATION, bob.bearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].userId").value((int) carolId))
+                .andExpect(jsonPath("$[0].lastMessage").value("hello from carol"))
+                .andExpect(jsonPath("$[0].unreadCount").value(1))
+                .andExpect(jsonPath("$[1].userId").value((int) aliceId))
+                .andExpect(jsonPath("$[1].username").value(alice.username()))
+                .andExpect(jsonPath("$[1].lastMessage").value("yes!"))
+                .andExpect(jsonPath("$[1].lastFromMe").value(true))
+                .andExpect(jsonPath("$[1].unreadCount").value(2));
+
+        mockMvc.perform(post("/api/dm/{id}/read", aliceId).header(HttpHeaders.AUTHORIZATION, bob.bearer()))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/dm").header(HttpHeaders.AUTHORIZATION, bob.bearer()))
+                .andExpect(jsonPath("$[1].unreadCount").value(0));
+    }
+
+    private void sendDm(TestUser from, long toId, String content) throws Exception {
+        mockMvc.perform(post("/api/dm")
+                        .header(HttpHeaders.AUTHORIZATION, from.bearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"receiverId\": %d, \"content\": \"%s\"}".formatted(toId, content)))
+                .andExpect(status().isCreated());
+    }
 }

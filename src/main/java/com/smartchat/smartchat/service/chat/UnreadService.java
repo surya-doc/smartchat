@@ -36,18 +36,19 @@ public class UnreadService {
      * "add 1 for every recipient" either both happen or neither does. Doing them as separate
      * commands would double-count (or lose) an event when the app crashes in between.
      * KEYS[1] = dedup key, KEYS[2..n] = unread hashes. ARGV[1] = dedup TTL (ms), ARGV[2] = room id.
-     * Returns the new count for each recipient (in KEYS order), or nil for a duplicate event.
+     * Returns {1, newCount1, newCount2, ...} (counts in KEYS order) for a new event, or {0} for a duplicate.
+     * The script always returns a list: a list-typed script that returns nil reaches Java as [null], not null.
      */
     @SuppressWarnings("rawtypes")
     private static final RedisScript<List> COUNT_ONCE = new DefaultRedisScript<>("""
             if redis.call('SET', KEYS[1], '1', 'NX', 'PX', ARGV[1]) then
-                local counts = {}
+                local result = {1}
                 for i = 2, #KEYS do
-                    counts[#counts + 1] = redis.call('HINCRBY', KEYS[i], ARGV[2], 1)
+                    result[#result + 1] = redis.call('HINCRBY', KEYS[i], ARGV[2], 1)
                 end
-                return counts
+                return result
             end
-            return false
+            return {0}
             """, List.class);
 
     private final StringRedisTemplate redis;
@@ -67,13 +68,12 @@ public class UnreadService {
         keys.add("smartchat:processed:unread:" + eventId);
         userIds.forEach(id -> keys.add(unreadKey(id)));
 
-        List<?> newCounts = redis.execute(COUNT_ONCE, keys, String.valueOf(DEDUP_TTL.toMillis()), String.valueOf(roomId));
-        if (newCounts == null) {
+        List<?> result = redis.execute(COUNT_ONCE, keys, String.valueOf(DEDUP_TTL.toMillis()), String.valueOf(roomId));
+        if (result == null || result.isEmpty() || toLong(result.get(0)) != 1) {
             return false;
         }
-        for (int i = 0; i < userIds.size() && i < newCounts.size(); i++) {
-            long count = Long.parseLong(String.valueOf(newCounts.get(i)));
-            pushCount(recipients.get(userIds.get(i)), roomId, count);
+        for (int i = 0; i < userIds.size() && i + 1 < result.size(); i++) {
+            pushCount(recipients.get(userIds.get(i)), roomId, toLong(result.get(i + 1)));
         }
         return true;
     }
@@ -98,6 +98,10 @@ public class UnreadService {
 
     private void pushCount(String email, Long roomId, long count) {
         eventPublisher.publishEvent(new UserQueueEvent(email, WebSocketPublisher.QUEUE_UNREAD, new UnreadUpdate(roomId, count)));
+    }
+
+    private static long toLong(Object value) {
+        return value instanceof Number number ? number.longValue() : Long.parseLong(String.valueOf(value));
     }
 
     private static String unreadKey(Long userId) {

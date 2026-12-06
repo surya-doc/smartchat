@@ -15,4 +15,6 @@ public class RoomResponse {
     private String description;
     private String type;
     private String createdBy;
+    /** The caller's role in the room (ADMIN or MEMBER), or null if they aren't a member. */
+    private String role;
 }

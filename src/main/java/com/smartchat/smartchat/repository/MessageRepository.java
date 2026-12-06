@@ -18,6 +18,10 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
     @EntityGraph(attributePaths = {"sender", "replyTo", "replyTo.sender"})
     List<Message> findTop50ByRoom_IdOrderBySentAtDescIdDesc(Long roomId);
 
+    /** The 50 messages just before {@code beforeId}, newest first: one page of older history. */
+    @EntityGraph(attributePaths = {"sender", "replyTo", "replyTo.sender"})
+    List<Message> findTop50ByRoom_IdAndIdLessThanOrderByIdDesc(Long roomId, Long beforeId);
+
     /** Case-insensitive search. '!' escapes % and _ typed by the user (see MessageService#escapeLike). */
     @EntityGraph(attributePaths = {"sender", "replyTo", "replyTo.sender"})
     @Query("""

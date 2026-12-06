@@ -3,14 +3,23 @@ package com.smartchat.smartchat.api;
 import com.smartchat.smartchat.IntegrationTestBase;
 import com.smartchat.smartchat.dto.chat.MessageResponse;
 import com.smartchat.smartchat.dto.chat.SendMessageRequest;
+import com.smartchat.smartchat.entity.Message;
+import com.smartchat.smartchat.entity.Room;
+import com.smartchat.smartchat.entity.User;
 import com.smartchat.smartchat.exception.BadRequestException;
 import com.smartchat.smartchat.exception.ForbiddenException;
 import com.smartchat.smartchat.exception.TooManyRequestsException;
+import com.smartchat.smartchat.repository.MessageRepository;
+import com.smartchat.smartchat.repository.RoomRepository;
+import com.smartchat.smartchat.repository.UserRepository;
 import com.smartchat.smartchat.service.chat.MessageService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+
+import java.util.List;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -30,6 +39,15 @@ class MessageApiTests extends IntegrationTestBase {
 
     @Autowired
     private MessageService messageService;
+
+    @Autowired
+    private MessageRepository messageRepository;
+
+    @Autowired
+    private RoomRepository roomRepository;
+
+    @Autowired
+    private UserRepository userRepository;
 
     @Test
     void membersSeeMessagesNewestFirst() throws Exception {
@@ -188,5 +206,31 @@ class MessageApiTests extends IntegrationTestBase {
                         .param("q", "x")
                         .header(HttpHeaders.AUTHORIZATION, owner.bearer()))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void olderMessagesArePagedWithBefore() throws Exception {
+        TestUser owner = registerUser();
+        long roomId = createRoom(owner, "Long history", false);
+        Room room = roomRepository.findById(roomId).orElseThrow();
+        User sender = userRepository.findByEmail(owner.email()).orElseThrow();
+        // Saved directly: going through the service would hit the per-user rate limit.
+        List<Message> saved = messageRepository.saveAll(IntStream.rangeClosed(1, 55)
+                .mapToObj(i -> Message.builder().room(room).sender(sender).content("message " + i).build())
+                .toList());
+        long oldestOnFirstPage = saved.get(5).getId();
+
+        mockMvc.perform(get("/api/rooms/{id}/messages", roomId).header(HttpHeaders.AUTHORIZATION, owner.bearer()))
+                .andExpect(jsonPath("$", hasSize(50)))
+                .andExpect(jsonPath("$[0].content").value("message 55"))
+                .andExpect(jsonPath("$[49].content").value("message 6"));
+
+        mockMvc.perform(get("/api/rooms/{id}/messages", roomId)
+                        .param("before", String.valueOf(oldestOnFirstPage))
+                        .header(HttpHeaders.AUTHORIZATION, owner.bearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(5)))
+                .andExpect(jsonPath("$[0].content").value("message 5"))
+                .andExpect(jsonPath("$[4].content").value("message 1"));
     }
 }

@@ -1,6 +1,5 @@
 import { Clipboard } from '@angular/cdk/clipboard';
-import { TextFieldModule } from '@angular/cdk/text-field';
-import { DatePipe, KeyValuePipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
   DestroyRef,
@@ -13,36 +12,60 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
-import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+import { MatBadgeModule } from '@angular/material/badge';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
-import { Observable, catchError, concat, map, merge, of, switchMap, tap } from 'rxjs';
+import {
+  EMPTY,
+  Observable,
+  Subject,
+  catchError,
+  concat,
+  filter,
+  map,
+  merge,
+  of,
+  startWith,
+  switchMap,
+  tap,
+} from 'rxjs';
+import { MessagesApi } from '../../core/api/messages-api';
 import { ChatMessage, Room, TypingEvent } from '../../core/api/models';
 import { RoomsApi } from '../../core/api/rooms-api';
 import { AuthService } from '../../core/auth/auth.service';
 import { problemMessage } from '../../core/http/problem-detail';
 import { RealtimeService } from '../../core/realtime/realtime.service';
-import { avatarHue, initials } from '../../core/ui/avatar';
 import { Notifier } from '../../core/ui/notifier';
+import { Composer, ReplyTarget } from '../../shared/composer';
+import { confirm } from '../../shared/confirm-dialog';
+import { NotificationStore } from '../notifications/notification-store';
 import { PresenceStore } from '../presence/presence-store';
+import { JoinRequestsDialog } from './join-requests-dialog';
+import { MessageItemComponent } from './message/message-item';
 import { mergeMessages, toMessageItems, typingLabel, upsertMessage } from './message-list';
 import { RoomStore } from './room-store';
+import { SearchDialog } from './search-dialog';
 
-const MAX_MESSAGE_LENGTH = 4000; // MessageLimits.MAX_CONTENT_LENGTH on the backend
-const TYPING_RESEND_MS = 3000; // while the user keeps typing, say so again every 3 s
-const TYPING_IDLE_MS = 4000; // no keystroke for 4 s: "stopped typing"
+const PAGE_SIZE = 50; // the API returns at most 50 messages per request
 const TYPING_SHOW_MS = 6000; // hide someone else's indicator if their updates stop arriving
 
 type LoadState =
-  { status: 'loading' } | { status: 'ready'; room: Room } | { status: 'error'; message: string };
+  | { status: 'loading' }
+  | { status: 'ready'; room: Room }
+  /** A public room the user hasn't joined: they can look it up but not read it. */
+  | { status: 'not-member'; room: Room }
+  /** canRequest: the room may exist but be hidden (private), so offer "Request to join". */
+  | { status: 'error'; message: string; canRequest: boolean };
 
 /** Everything that can happen in an open room, as one stream (see the constructor). */
 type RoomEvent =
   | { kind: 'room'; room: Room }
+  | { kind: 'not-member'; room: Room }
   | { kind: 'history'; messages: ChatMessage[] }
   | { kind: 'live'; message: ChatMessage }
   | { kind: 'typing'; event: TypingEvent }
@@ -51,24 +74,26 @@ type RoomEvent =
 @Component({
   selector: 'app-room-page',
   imports: [
-    DatePipe,
-    KeyValuePipe,
-    ReactiveFormsModule,
     RouterLink,
-    TextFieldModule,
+    MatBadgeModule,
     MatButtonModule,
     MatIconModule,
     MatProgressSpinnerModule,
     MatTooltipModule,
+    Composer,
+    MessageItemComponent,
   ],
   templateUrl: './room-page.html',
   styleUrl: './room-page.scss',
 })
 export class RoomPage {
   private readonly api = inject(RoomsApi);
+  private readonly messagesApi = inject(MessagesApi);
   private readonly store = inject(RoomStore);
   private readonly realtime = inject(RealtimeService);
+  private readonly notifications = inject(NotificationStore);
   private readonly notifier = inject(Notifier);
+  private readonly dialog = inject(MatDialog);
   private readonly clipboard = inject(Clipboard);
   private readonly title = inject(Title);
   private readonly auth = inject(AuthService);
@@ -82,37 +107,39 @@ export class RoomPage {
     const state = this.state();
     return state.status === 'ready' ? state.room : null;
   });
-  protected readonly errorMessage = computed(() => {
-    const state = this.state();
-    return state.status === 'error' ? state.message : null;
-  });
+  protected readonly isAdmin = computed(() => this.room()?.role === 'ADMIN');
+  protected readonly me = computed(() => this.auth.session()?.username);
+
   /** Set when the room loads; the page shows it once the history has arrived too. */
   private pendingRoom: Room | null = null;
   private readonly messages = signal<ChatMessage[]>([]);
   protected readonly items = computed(() => toMessageItems(this.messages()));
-  protected readonly me = computed(() => this.auth.session()?.username);
+  protected readonly hasOlder = signal(false);
+  protected readonly loadingOlder = signal(false);
 
   /** username -> when to hide their "typing…" (epoch ms). */
   private readonly typers = signal<ReadonlyMap<string, number>>(new Map());
   protected readonly typingText = computed(() => typingLabel([...this.typers().keys()]));
-  private typingSentAt = 0;
   private typingInRoom: number | null = null;
-  private stopTypingTimer?: ReturnType<typeof setTimeout>;
 
-  protected readonly draft = new FormControl('', {
-    nonNullable: true,
-    validators: Validators.maxLength(MAX_MESSAGE_LENGTH),
+  protected readonly replyTo = signal<ChatMessage | null>(null);
+  protected readonly replyTarget = computed<ReplyTarget | null>(() => {
+    const message = this.replyTo();
+    return message ? { username: message.senderUsername, content: message.content } : null;
   });
-  protected readonly maxLength = MAX_MESSAGE_LENGTH;
   protected readonly sending = signal(false);
   protected readonly creatingInvite = signal(false);
+  protected readonly pendingRequests = signal(0);
+  protected readonly joining = signal(false);
+  protected readonly joinMessage = signal<string | null>(null);
 
+  private readonly composer = viewChild(Composer);
   private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
   /** True while the user is at (or near) the bottom, so new messages keep the view pinned. */
   private pinnedToBottom = true;
-
-  protected readonly initials = initials;
-  protected readonly avatarHue = avatarHue;
+  /** After prepending older messages: keep the same message under the user's eyes. */
+  private keepDistanceFromBottom: number | null = null;
+  private readonly reload = new Subject<void>();
 
   constructor() {
     // One stream per open room. switchMap: when the user opens another room, every request and
@@ -120,15 +147,25 @@ export class RoomPage {
     toObservable(this.roomId)
       .pipe(
         map(Number),
+        switchMap((roomId) =>
+          this.reload.pipe(
+            startWith(undefined),
+            map(() => roomId),
+          ),
+        ),
         tap((roomId) => this.reset(roomId)),
         switchMap((roomId) => this.roomEvents(roomId)),
         takeUntilDestroyed(),
       )
       .subscribe((event) => this.handle(event));
 
-    this.draft.valueChanges
-      .pipe(takeUntilDestroyed())
-      .subscribe((value) => this.onDraftChange(value));
+    // A new request to join this room: refresh the admin's badge.
+    this.notifications.incoming
+      .pipe(
+        filter((n) => n.type === 'JOIN_REQUEST' && n.referenceId === this.room()?.id),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => this.loadPendingRequests());
 
     // Hide "typing…" for people whose updates stopped (closed tab, lost connection).
     const pruneTimer = setInterval(() => {
@@ -138,12 +175,19 @@ export class RoomPage {
       }
     }, 1000);
 
-    // After Angular has drawn new messages, scroll down if the user was already at the bottom.
+    // After Angular has drawn the messages: stay at the bottom, or keep the reader's place
+    // when older messages were added above.
     afterRenderEffect({
       write: () => {
         this.items();
         const element = this.scroller()?.nativeElement;
-        if (element && this.pinnedToBottom) {
+        if (!element) {
+          return;
+        }
+        if (this.keepDistanceFromBottom !== null) {
+          element.scrollTop = element.scrollHeight - this.keepDistanceFromBottom;
+          this.keepDistanceFromBottom = null;
+        } else if (this.pinnedToBottom) {
           element.scrollTop = element.scrollHeight;
         }
       },
@@ -151,7 +195,7 @@ export class RoomPage {
 
     inject(DestroyRef).onDestroy(() => {
       clearInterval(pruneTimer);
-      this.stopTyping();
+      this.onTyping(false);
       this.store.setActiveRoom(null);
     });
   }
@@ -168,8 +212,11 @@ export class RoomPage {
         .messages(roomId, { quiet: true })
         .pipe(map((messages): RoomEvent => ({ kind: 'history', messages })));
     return this.api.room(roomId, { quiet: true }).pipe(
-      switchMap((room) =>
-        concat(
+      switchMap((room) => {
+        if (!room.role) {
+          return of<RoomEvent>({ kind: 'not-member', room });
+        }
+        return concat(
           of<RoomEvent>({ kind: 'room', room }),
           merge(
             this.realtime
@@ -181,24 +228,26 @@ export class RoomPage {
             history(),
             // Back online after a drop: fetch what was sent meanwhile.
             this.realtime.reconnected.pipe(
-              switchMap(() =>
-                history().pipe(catchError(() => of<RoomEvent>({ kind: 'history', messages: [] }))),
-              ),
+              switchMap(() => history().pipe(catchError(() => EMPTY))),
             ),
           ),
-        ),
-      ),
+        );
+      }),
       catchError((error: unknown) => of<RoomEvent>({ kind: 'error', error })),
     );
   }
 
   private reset(roomId: number): void {
-    this.stopTyping();
+    this.onTyping(false);
     this.pendingRoom = null;
     this.state.set({ status: 'loading' });
     this.messages.set([]);
+    this.hasOlder.set(false);
     this.typers.set(new Map());
-    this.draft.reset();
+    this.replyTo.set(null);
+    this.pendingRequests.set(0);
+    this.joinMessage.set(null);
+    this.composer()?.reset();
     this.pinnedToBottom = true;
     this.store.setActiveRoom(roomId);
   }
@@ -209,24 +258,38 @@ export class RoomPage {
         this.pendingRoom = event.room;
         this.title.setTitle(`${event.room.name} · SmartChat`);
         break;
-      case 'history':
-        // The API returns the newest 50 first; the list reads top to bottom, oldest first.
+      case 'not-member':
+        this.title.setTitle(`${event.room.name} · SmartChat`);
+        this.state.set({ status: 'not-member', room: event.room });
+        break;
+      case 'history': {
+        const firstLoad = this.state().status === 'loading';
+        // The API returns the newest first; the list reads top to bottom, oldest first.
         this.messages.update((current) => mergeMessages(current, [...event.messages].reverse()));
-        if (this.state().status === 'loading' && this.pendingRoom) {
+        if (firstLoad && this.pendingRoom) {
+          this.hasOlder.set(event.messages.length === PAGE_SIZE);
           this.state.set({ status: 'ready', room: this.pendingRoom });
+          this.loadPendingRequests();
         }
         break;
+      }
       case 'live':
         this.messages.update((messages) => upsertMessage(messages, event.message));
         // Someone who just sent a message has stopped typing.
         this.removeTyper(event.message.senderUsername);
         break;
       case 'typing':
-        this.onTyping(event.event);
+        this.onTypingEvent(event.event);
         break;
-      case 'error':
-        this.state.set({ status: 'error', message: problemMessage(event.error) });
+      case 'error': {
+        const status = event.error instanceof HttpErrorResponse ? event.error.status : 0;
+        this.state.set({
+          status: 'error',
+          message: problemMessage(event.error),
+          canRequest: status === 404 || status === 403,
+        });
         break;
+      }
     }
   }
 
@@ -234,34 +297,97 @@ export class RoomPage {
     this.pinnedToBottom = element.scrollHeight - element.scrollTop - element.clientHeight < 80;
   }
 
-  /** Enter sends, Shift+Enter adds a new line. */
-  protected onComposerKeydown(event: KeyboardEvent): void {
-    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
-      event.preventDefault();
-      this.send();
-    }
-  }
+  // ---------- sending ----------
 
-  protected send(): void {
+  protected send(content: string): void {
     const room = this.room();
-    const content = this.draft.value.trim();
-    if (!room || !content || this.draft.invalid || this.sending()) {
+    if (!room || this.sending()) {
       return;
     }
     this.sending.set(true);
-    this.stopTyping();
     // Sent over REST so failures (validation, the 429 rate limit) come back as normal HTTP
     // errors; everyone else, and our other tabs, get the message over the WebSocket.
-    this.api.postMessage(room.id, content).subscribe({
+    this.api.postMessage(room.id, content, this.replyTo()?.id).subscribe({
       next: (message) => {
         this.sending.set(false);
-        this.draft.reset();
+        this.composer()?.reset();
+        this.replyTo.set(null);
         this.pinnedToBottom = true;
         this.messages.update((messages) => upsertMessage(messages, message));
       },
-      // The error interceptor already shows why; keep the draft so nothing is lost.
+      // The error interceptor already shows why; the composer keeps the text.
       error: () => this.sending.set(false),
     });
+  }
+
+  protected startReply(message: ChatMessage): void {
+    this.replyTo.set(message);
+    this.composer()?.focus();
+  }
+
+  protected react({ message, emoji }: { message: ChatMessage; emoji: string }): void {
+    this.messagesApi
+      .toggleReaction(message.id, emoji)
+      .subscribe((updated) => this.messages.update((messages) => upsertMessage(messages, updated)));
+  }
+
+  protected edit({ message, content }: { message: ChatMessage; content: string }): void {
+    this.messagesApi
+      .edit(message.id, content)
+      .subscribe((updated) => this.messages.update((messages) => upsertMessage(messages, updated)));
+  }
+
+  protected remove(message: ChatMessage): void {
+    const mine = message.senderUsername === this.me();
+    confirm(this.dialog, {
+      title: 'Delete message?',
+      message: mine
+        ? 'Everyone in the room will see "This message was deleted".'
+        : `This removes ${message.senderUsername}'s message for everyone in the room.`,
+      confirmLabel: 'Delete',
+      danger: true,
+    })
+      .pipe(
+        filter(Boolean),
+        switchMap(() => this.messagesApi.delete(message.id)),
+      )
+      .subscribe((updated) => this.messages.update((messages) => upsertMessage(messages, updated)));
+  }
+
+  // ---------- older messages ----------
+
+  protected loadOlder(): void {
+    const room = this.room();
+    const oldest = this.messages()[0];
+    if (!room || !oldest || this.loadingOlder()) {
+      return;
+    }
+    this.loadingOlder.set(true);
+    this.api.messages(room.id, { before: oldest.id }).subscribe({
+      next: (page) => {
+        const element = this.scroller()?.nativeElement;
+        if (element) {
+          this.keepDistanceFromBottom = element.scrollHeight - element.scrollTop;
+        }
+        this.messages.update((messages) => mergeMessages(messages, [...page].reverse()));
+        this.hasOlder.set(page.length === PAGE_SIZE);
+        this.loadingOlder.set(false);
+      },
+      error: () => this.loadingOlder.set(false),
+    });
+  }
+
+  // ---------- room actions ----------
+
+  protected openSearch(room: Room): void {
+    this.dialog.open(SearchDialog, { data: room, width: '600px', maxHeight: '85vh' });
+  }
+
+  protected openRequests(room: Room): void {
+    this.dialog
+      .open(JoinRequestsDialog, { data: room, width: '480px' })
+      .afterClosed()
+      .subscribe(() => this.loadPendingRequests());
   }
 
   protected createInvite(room: Room): void {
@@ -276,9 +402,51 @@ export class RoomPage {
     });
   }
 
+  /** "Join" for a public room, "Request to join" for a private one: the server decides which. */
+  protected requestToJoin(): void {
+    const roomId = Number(this.roomId());
+    this.joining.set(true);
+    this.api.requestToJoin(roomId).subscribe({
+      next: (response) => {
+        this.joining.set(false);
+        if (response.status === 'JOINED' || response.status === 'ALREADY_MEMBER') {
+          this.store.load({ quiet: true });
+          this.reload.next();
+        } else {
+          this.joinMessage.set(response.message);
+        }
+      },
+      error: (error: unknown) => {
+        this.joining.set(false);
+        this.joinMessage.set(problemMessage(error));
+      },
+    });
+  }
+
+  private loadPendingRequests(): void {
+    const room = this.room();
+    if (!room || room.role !== 'ADMIN' || room.type !== 'PRIVATE') {
+      return;
+    }
+    this.api.joinRequests(room.id).subscribe({
+      next: (requests) => this.pendingRequests.set(requests.length),
+      error: () => undefined,
+    });
+  }
+
   // ---------- typing indicator ----------
 
-  private onTyping({ username, typing }: TypingEvent): void {
+  /** From the composer: tell the room we started or stopped typing. */
+  protected onTyping(typing: boolean): void {
+    const roomId = typing ? (this.room()?.id ?? null) : this.typingInRoom;
+    if (roomId === null) {
+      return;
+    }
+    this.realtime.publish('/app/chat.typing', { roomId, typing });
+    this.typingInRoom = typing ? roomId : null;
+  }
+
+  private onTypingEvent({ username, typing }: TypingEvent): void {
     if (username === this.me()) {
       return;
     }
@@ -297,31 +465,5 @@ export class RoomPage {
         return next;
       });
     }
-  }
-
-  private onDraftChange(value: string): void {
-    const room = this.room();
-    if (!room || !value.trim()) {
-      this.stopTyping();
-      return;
-    }
-    if (Date.now() - this.typingSentAt > TYPING_RESEND_MS) {
-      this.sendTyping(room.id, true);
-    }
-    clearTimeout(this.stopTypingTimer);
-    this.stopTypingTimer = setTimeout(() => this.stopTyping(), TYPING_IDLE_MS);
-  }
-
-  private stopTyping(): void {
-    clearTimeout(this.stopTypingTimer);
-    if (this.typingInRoom !== null) {
-      this.sendTyping(this.typingInRoom, false);
-    }
-  }
-
-  private sendTyping(roomId: number, typing: boolean): void {
-    this.realtime.publish('/app/chat.typing', { roomId, typing });
-    this.typingSentAt = typing ? Date.now() : 0;
-    this.typingInRoom = typing ? roomId : null;
   }
 }

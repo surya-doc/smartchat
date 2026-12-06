@@ -32,6 +32,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/rooms/room-page').then((m) => m.RoomPage),
       },
       {
+        path: 'dm/:userId',
+        title: 'Direct message · SmartChat',
+        loadComponent: () => import('./features/dm/dm-page').then((m) => m.DmPage),
+      },
+      {
         path: 'invite/:token',
         title: 'Joining room · SmartChat',
         loadComponent: () => import('./features/rooms/accept-invite').then((m) => m.AcceptInvite),

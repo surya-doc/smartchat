@@ -19,7 +19,7 @@ A real-time chat platform: public and private rooms, direct messages, replies, r
 - **Notifications:** stored, and pushed live to the user's open sessions
 - **Security:** JWT on REST and on STOMP CONNECT; room membership enforced on every read, write and subscription
 - **Errors:** consistent RFC 9457 ProblemDetail JSON for every failure
-- **Web app:** Angular sign-in/sign-up, rooms sidebar with unread badges, create/browse/join rooms, invite links, message history and sending; light and dark mode; works on phones
+- **Web app (Angular):** live chat over one shared WebSocket connection (reconnects and catches up by itself); typing indicators and online dots; replies, edits, deletes and emoji reactions; message search; older history on demand; direct messages; live unread badges; a notifications bell; join requests with an admin approval panel; invite links; light and dark mode; works on phones
 
 ## Tech stack
 
@@ -85,13 +85,15 @@ Ready-to-run requests: [`docs/api-examples.http`](docs/api-examples.http) (VS Co
 | POST | `/api/auth/login` | Log in, returns a JWT |
 | GET | `/api/users/me` | Current user's profile |
 | GET | `/api/users/online` | Usernames online right now |
+| GET | `/api/users/search?q=` | Find other users by name (id and username only) |
+| GET | `/api/users/{id}` | Another user's public profile |
 | GET | `/api/rooms` | Public rooms |
-| GET | `/api/rooms/mine` | Rooms I'm a member of |
+| GET | `/api/rooms/mine` | Rooms I'm a member of, with my `role` (ADMIN or MEMBER) |
 | GET | `/api/rooms/unread` | Unread count per room for me (`{ roomId: count }`) |
 | POST | `/api/rooms/{id}/read` | Mark a room as read |
 | POST | `/api/rooms` | Create a room (`isPrivate` for private) |
 | POST | `/api/rooms/{id}/join` | Join a public room / request to join a private one |
-| GET | `/api/rooms/{id}/messages` | Latest 50 messages (members only) |
+| GET | `/api/rooms/{id}/messages?before=` | Latest 50 messages, newest first; `before=<messageId>` pages back through older ones (members only) |
 | POST | `/api/rooms/{id}/messages` | Post a message (REST alternative to STOMP `/app/chat.send`) |
 | GET | `/api/rooms/{id}/messages/search?q=` | Search messages |
 | POST | `/api/rooms/{id}/invites` | Create an invite link (admins, private rooms) |
@@ -100,7 +102,10 @@ Ready-to-run requests: [`docs/api-examples.http`](docs/api-examples.http) (VS Co
 | POST | `/api/rooms/{id}/join-requests/{reqId}/approve` \| `reject` | Review a request |
 | PUT / DELETE | `/api/messages/{id}` | Edit / delete a message |
 | POST | `/api/messages/{id}/reactions` | Toggle an emoji reaction |
-| POST / GET | `/api/dm`, `/api/dm/{userId}` | Send a DM / read a conversation |
+| POST | `/api/dm` | Send a direct message |
+| GET | `/api/dm` | My conversations: latest message and unread count per person |
+| GET | `/api/dm/{userId}` | One conversation |
+| POST | `/api/dm/{userId}/read` | Mark a conversation as read |
 | GET | `/api/notifications`, `/api/notifications/unread` | Notifications |
 
 ### WebSocket (STOMP)
@@ -126,7 +131,7 @@ Connect to `/ws` (SockJS) with header `Authorization: Bearer <jwt>` on CONNECT.
 - [x] Redis: shared presence, rate limiting, caching, cross-instance WebSocket fan-out
 - [x] Kafka: transactional outbox, unread counters, idempotent consumers, retries and a dead-letter topic
 - [x] Angular frontend: auth, rooms sidebar with unread badges, create/browse/join rooms, invite links, message history and sending
-- [ ] Live chat screen: STOMP messages, typing indicators, presence, reactions, replies, direct messages
+- [x] Live chat: WebSocket messages, typing, presence, live unread badges, notifications, replies, edits, deletes, reactions, search, history paging, direct messages, join-request approvals
 - [ ] Google sign-in (OAuth2) and Stripe Checkout for Premium
 - [ ] Deployment with a live demo, architecture diagram and API docs (OpenAPI)
 

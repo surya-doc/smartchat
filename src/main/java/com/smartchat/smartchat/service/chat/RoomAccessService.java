@@ -7,6 +7,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Optional;
+
 /**
  * One place for "is this user allowed in this room?". Used by REST endpoints,
  * STOMP message handlers and the STOMP SUBSCRIBE interceptor.
@@ -26,6 +28,12 @@ public class RoomAccessService {
     public boolean isAdmin(Long roomId, String email) {
         return roomMemberRepository.existsByRoom_IdAndUser_EmailAndRoleAndStatus(
                 roomId, email, RoomMember.MemberRole.ADMIN, RoomMember.MemberStatus.ACTIVE);
+    }
+
+    /** The user's role in the room, or empty if they aren't an active member. */
+    public Optional<RoomMember.MemberRole> roleOf(Long roomId, String email) {
+        return roomMemberRepository.findByRoom_IdAndUser_EmailAndStatus(roomId, email, RoomMember.MemberStatus.ACTIVE)
+                .map(RoomMember::getRole);
     }
 
     public void requireActiveMember(Long roomId, String email) {

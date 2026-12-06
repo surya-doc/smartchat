@@ -21,6 +21,8 @@ public interface RoomMemberRepository extends JpaRepository<RoomMember, Long> {
 
     Optional<RoomMember> findByRoomAndUser(Room room, User user);
 
+    Optional<RoomMember> findByRoom_IdAndUser_EmailAndStatus(Long roomId, String email, RoomMember.MemberStatus status);
+
     /** Id and email of each member: ids key the unread counters, emails address their WebSocket queues. */
     @Query("SELECT rm.user.id AS id, rm.user.email AS email FROM RoomMember rm "
             + "WHERE rm.room.id = :roomId AND rm.status = :status")

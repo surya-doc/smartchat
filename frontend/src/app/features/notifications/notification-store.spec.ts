@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
@@ -6,6 +7,7 @@ import { AppNotification } from '../../core/api/models';
 import { RealtimeService } from '../../core/realtime/realtime.service';
 import { Notifier } from '../../core/ui/notifier';
 import { FakeRealtime } from '../../../testing/fake-realtime';
+import { DmStore } from '../dm/dm-store';
 import { RoomStore } from '../rooms/room-store';
 import { NotificationStore, notificationLink } from './notification-store';
 
@@ -32,6 +34,7 @@ describe('NotificationStore', () => {
     };
     const rooms = { load: vi.fn() };
     const notifier = { info: vi.fn() };
+    const dms = { activeUserId: signal<number | null>(null) };
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -40,9 +43,10 @@ describe('NotificationStore', () => {
         { provide: NotificationsApi, useValue: api },
         { provide: RoomStore, useValue: rooms },
         { provide: Notifier, useValue: notifier },
+        { provide: DmStore, useValue: dms },
       ],
     });
-    return { store: TestBed.inject(NotificationStore), realtime, api, rooms, notifier };
+    return { store: TestBed.inject(NotificationStore), realtime, api, rooms, notifier, dms };
   }
 
   it('loads recent notifications and counts the unread ones', () => {
@@ -75,8 +79,18 @@ describe('NotificationStore', () => {
     expect(api.markAllRead).toHaveBeenCalled();
   });
 
-  it('links join notifications to their room', () => {
+  it('stays quiet about a DM from the person whose conversation is open', () => {
+    const { store, realtime, notifier, api, dms } = setup();
+    dms.activeUserId.set(7);
+    realtime.push('/user/queue/notifications', notification(5, 'DIRECT_MESSAGE'));
+    expect(notifier.info).not.toHaveBeenCalled();
+    expect(api.markRead).toHaveBeenCalledWith(5);
+    expect(store.items()[0].isRead).toBe(true);
+  });
+
+  it('links notifications to where they happened', () => {
     expect(notificationLink(notification(1, 'JOIN_REQUEST'))).toEqual(['/rooms', 7]);
+    expect(notificationLink(notification(1, 'DIRECT_MESSAGE'))).toEqual(['/dm', 7]);
     expect(notificationLink(notification(1, 'JOIN_REJECTED'))).toBeNull();
   });
 });

@@ -20,12 +20,16 @@ export interface RegisterRequest {
 
 export type RoomType = 'PUBLIC' | 'PRIVATE' | 'DIRECT';
 
+export type RoomRole = 'ADMIN' | 'MEMBER';
+
 export interface Room {
   id: number;
   name: string;
   description: string | null;
   type: RoomType;
   createdBy: string;
+  /** The current user's role here; null/absent when they aren't a member. */
+  role?: RoomRole | null;
 }
 
 export interface CreateRoomRequest {
@@ -96,4 +100,38 @@ export interface AppNotification {
   referenceId: number | null;
   isRead: boolean;
   createdAt: string;
+}
+
+export interface JoinRequest {
+  id: number;
+  userId: number;
+  username: string;
+  requestedAt: string;
+}
+
+/** Another user, as the API shows them to everyone (no email). */
+export interface UserSummary {
+  id: number;
+  username: string;
+}
+
+export interface DirectMessage {
+  id: number;
+  senderId: number;
+  senderUsername: string;
+  receiverId: number;
+  receiverUsername: string;
+  content: string;
+  isRead: boolean;
+  sentAt: string;
+}
+
+/** One entry in the direct-messages list. */
+export interface Conversation {
+  userId: number;
+  username: string;
+  lastMessage: string;
+  lastSentAt: string;
+  lastFromMe: boolean;
+  unreadCount: number;
 }

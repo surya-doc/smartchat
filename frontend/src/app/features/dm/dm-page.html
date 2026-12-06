@@ -1,0 +1,61 @@
+@switch (state().status) {
+  @case ('loading') {
+    <div class="center fill"><mat-spinner diameter="36" aria-label="Loading conversation" /></div>
+  }
+  @case ('error') {
+    <section class="empty-state">
+      <span class="empty-icon" aria-hidden="true"><mat-icon>person_off</mat-icon></span>
+      <h1>Can't open this conversation</h1>
+      <p>{{ errorMessage() }}</p>
+      <div class="empty-actions">
+        <a matButton="filled" routerLink="/rooms">Back to rooms</a>
+      </div>
+    </section>
+  }
+  @case ('ready') {
+    @if (user(); as user) {
+      <header class="dm-header">
+        <span class="avatar-wrap" aria-hidden="true">
+          <span class="avatar" [style.--hue]="avatarHue(user.username)">{{
+            initials(user.username)
+          }}</span>
+          @if (presence.isOnline(user.username)) {
+            <span class="online-dot"></span>
+          }
+        </span>
+        <div class="dm-title">
+          <h1>{{ user.username }}</h1>
+          <p>{{ presence.isOnline(user.username) ? 'Online' : 'Offline' }}</p>
+        </div>
+      </header>
+
+      <div class="messages" #scroller (scroll)="onScroll(scroller)" role="log" aria-live="polite">
+        @for (item of items(); track item.message.id) {
+          @if (item.dayLabel) {
+            <div class="day-divider">
+              <span>{{ item.dayLabel }}</span>
+            </div>
+          }
+          <app-message-item
+            [item]="item"
+            [me]="me()"
+            [actions]="false"
+            [online]="presence.isOnline(item.message.senderUsername)"
+          />
+        } @empty {
+          <section class="empty-state small">
+            <span class="empty-icon" aria-hidden="true"><mat-icon>chat</mat-icon></span>
+            <h2>Start a conversation with {{ user.username }}</h2>
+            <p>Only the two of you can see these messages.</p>
+          </section>
+        }
+      </div>
+
+      <app-composer
+        [placeholder]="'Message ' + user.username"
+        [sending]="sending()"
+        (send)="send($event)"
+      />
+    }
+  }
+}

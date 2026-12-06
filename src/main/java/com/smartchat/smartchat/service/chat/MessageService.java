@@ -83,10 +83,16 @@ public class MessageService {
         return response;
     }
 
+    /**
+     * Newest first, 50 at a time. Without {@code beforeId}: the latest page. With it: the page of
+     * messages older than that id (keyset pagination: stable even while new messages arrive).
+     */
     @Transactional(readOnly = true)
-    public List<MessageResponse> getRecentMessages(Long roomId, String email) {
+    public List<MessageResponse> getRecentMessages(Long roomId, String email, Long beforeId) {
         roomAccessService.requireActiveMember(roomId, email);
-        return toResponses(messageRepository.findTop50ByRoom_IdOrderBySentAtDescIdDesc(roomId));
+        return toResponses(beforeId == null
+                ? messageRepository.findTop50ByRoom_IdOrderBySentAtDescIdDesc(roomId)
+                : messageRepository.findTop50ByRoom_IdAndIdLessThanOrderByIdDesc(roomId, beforeId));
     }
 
     @Transactional(readOnly = true)
