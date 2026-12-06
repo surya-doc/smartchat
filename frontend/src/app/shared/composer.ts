@@ -70,6 +70,16 @@ export class Composer {
     }
   }
 
+  /**
+   * The send button submits the form. Without NgForm or [formGroup] on it, Angular doesn't cancel
+   * the browser's own submit (and never fires ngSubmit), so the page would reload.
+   */
+  protected onSubmit(event: Event): void {
+    event.preventDefault();
+    this.submit();
+    this.focus(); // clicking moved focus to the send button, which is now disabled
+  }
+
   protected submit(): void {
     const content = this.draft.value.trim();
     if (content && this.draft.valid && !this.sending()) {

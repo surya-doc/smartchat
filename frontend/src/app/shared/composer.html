@@ -9,7 +9,7 @@
     </button>
   </div>
 }
-<form class="composer" [class.has-reply]="replyTo()" (ngSubmit)="submit()">
+<form class="composer" [class.has-reply]="replyTo()" (submit)="onSubmit($event)">
   <textarea
     #box
     [formControl]="draft"
