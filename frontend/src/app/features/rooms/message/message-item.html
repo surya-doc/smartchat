@@ -78,7 +78,6 @@
             <button
               type="button"
               class="reaction"
-              [disabled]="!actions()"
               (click)="react.emit({ message: msg, emoji: reaction.key })"
               [attr.aria-label]="
                 reaction.key + ' ' + reaction.value + ', click to add or remove yours'
@@ -92,7 +91,7 @@
     }
   </div>
 
-  @if (actions() && !msg.isDeleted && !editing()) {
+  @if (!msg.isDeleted && !editing()) {
     <div class="message-actions" role="toolbar" aria-label="Message actions">
       <button
         matIconButton

@@ -22,6 +22,12 @@ function dm(
     content,
     isRead: false,
     sentAt: '2026-12-05T18:00:00',
+    isEdited: false,
+    isDeleted: false,
+    replyToId: null,
+    replyToContent: null,
+    replyToSenderUsername: null,
+    reactions: {},
   };
 }
 
@@ -36,6 +42,7 @@ describe('DmStore', () => {
       {
         userId: 2,
         username: 'bob',
+        lastMessageId: 5,
         lastMessage: 'yo',
         lastSentAt: '2026-12-05T17:00:00',
         lastFromMe: false,
@@ -91,5 +98,16 @@ describe('DmStore', () => {
     store.incoming.subscribe((message) => seen.push(message.id));
     realtime.push('/user/queue/dm', dm(13, BOB, ME));
     expect(seen).toEqual([13]);
+  });
+
+  it('updates the preview when the latest message is edited, without counting it as unread', () => {
+    const { store, realtime } = setup();
+    const updates: number[] = [];
+    store.updates.subscribe((message) => updates.push(message.id));
+    realtime.push('/user/queue/dm-updates', { ...dm(5, BOB, ME, 'yo!'), isEdited: true });
+    realtime.push('/user/queue/dm-updates', dm(4, BOB, ME, 'older message'));
+    expect(store.conversations()[0].lastMessage).toBe('yo!');
+    expect(store.unreadFor(2)).toBe(1);
+    expect(updates).toEqual([5, 4]);
   });
 });

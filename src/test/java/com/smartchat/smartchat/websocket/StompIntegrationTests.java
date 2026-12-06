@@ -3,8 +3,10 @@ package com.smartchat.smartchat.websocket;
 import com.smartchat.smartchat.TestcontainersConfiguration;
 import com.smartchat.smartchat.dto.RegisterRequest;
 import com.smartchat.smartchat.dto.chat.CreateRoomRequest;
+import com.smartchat.smartchat.dto.chat.DirectMessageRequest;
 import com.smartchat.smartchat.repository.UserRepository;
 import com.smartchat.smartchat.service.AuthService;
+import com.smartchat.smartchat.service.chat.DirectMessageService;
 import com.smartchat.smartchat.service.chat.RoomService;
 import com.smartchat.smartchat.service.chat.UnreadService;
 import org.junit.jupiter.api.AfterEach;
@@ -66,6 +68,9 @@ class StompIntegrationTests {
 
     @Autowired
     private UnreadService unreadService;
+
+    @Autowired
+    private DirectMessageService directMessageService;
 
     @Autowired
     private UserRepository userRepository;
@@ -150,6 +155,38 @@ class StompIntegrationTests {
         assertThat(dm).as("Bob should receive the DM in real time").isNotNull();
         assertThat(dm.get("content")).isEqualTo("hi bob");
         assertThat(dm.get("senderUsername")).isEqualTo(alice.username());
+    }
+
+    @Test
+    void dmTypingAndEditsReachTheOtherPersonOnTheirOwnQueues() throws Exception {
+        User alice = register();
+        User bob = register();
+        long aliceId = userRepository.findByEmail(alice.email()).orElseThrow().getId();
+        long bobId = userRepository.findByEmail(bob.email()).orElseThrow().getId();
+
+        StompSession bobSession = connect(bob.token(), new ErrorCollector());
+        BlockingQueue<Map<String, Object>> bobInbox = subscribe(bobSession, "/user/queue/dm");
+        BlockingQueue<Map<String, Object>> bobTyping = subscribe(bobSession, "/user/queue/dm-typing");
+        BlockingQueue<Map<String, Object>> bobUpdates = subscribe(bobSession, "/user/queue/dm-updates");
+
+        StompSession aliceSession = connect(alice.token(), new ErrorCollector());
+        aliceSession.send("/app/dm.typing", Map.of("recipientId", bobId, "typing", true));
+
+        Map<String, Object> typing = bobTyping.poll(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        assertThat(typing).as("Bob should see that Alice is typing").isNotNull();
+        assertThat(((Number) typing.get("userId")).longValue()).isEqualTo(aliceId);
+        assertThat(typing.get("username")).isEqualTo(alice.username());
+        assertThat(typing.get("typing")).isEqualTo(true);
+
+        long messageId = directMessageService.sendMessage(new DirectMessageRequest(bobId, "helo", null), alice.email()).getId();
+        assertThat(bobInbox.poll(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isNotNull();
+
+        directMessageService.editMessage(messageId, "hello", alice.email());
+        Map<String, Object> update = bobUpdates.poll(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        assertThat(update).as("Bob should get the edited message").isNotNull();
+        assertThat(update.get("content")).isEqualTo("hello");
+        assertThat(update.get("isEdited")).isEqualTo(true);
+        assertThat(bobInbox.poll(500, TimeUnit.MILLISECONDS)).as("an edit is not a new message").isNull();
     }
 
     @Test

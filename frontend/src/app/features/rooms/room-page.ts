@@ -43,13 +43,14 @@ import { RealtimeService } from '../../core/realtime/realtime.service';
 import { Notifier } from '../../core/ui/notifier';
 import { Composer, ReplyTarget } from '../../shared/composer';
 import { confirm } from '../../shared/confirm-dialog';
+import { TypingIndicator } from '../../shared/typing-indicator';
 import { NotificationStore } from '../notifications/notification-store';
 import { PresenceStore } from '../presence/presence-store';
 import { JoinRequestsDialog } from './join-requests-dialog';
 import { MessageItemComponent } from './message/message-item';
 import { mergeMessages, toMessageItems, typingLabel, upsertMessage } from './message-list';
 import { RoomStore } from './room-store';
-import { SearchDialog } from './search-dialog';
+import { SearchDialog, SearchDialogData } from './search-dialog';
 
 const PAGE_SIZE = 50; // the API returns at most 50 messages per request
 const TYPING_SHOW_MS = 6000; // hide someone else's indicator if their updates stop arriving
@@ -82,6 +83,7 @@ type RoomEvent =
     MatTooltipModule,
     Composer,
     MessageItemComponent,
+    TypingIndicator,
   ],
   templateUrl: './room-page.html',
   styleUrl: './room-page.scss',
@@ -380,7 +382,11 @@ export class RoomPage {
   // ---------- room actions ----------
 
   protected openSearch(room: Room): void {
-    this.dialog.open(SearchDialog, { data: room, width: '600px', maxHeight: '85vh' });
+    const data: SearchDialogData = {
+      title: `Search in #${room.name}`,
+      search: (term) => this.api.search(room.id, term),
+    };
+    this.dialog.open(SearchDialog, { data, width: '600px', maxHeight: '85vh' });
   }
 
   protected openRequests(room: Room): void {

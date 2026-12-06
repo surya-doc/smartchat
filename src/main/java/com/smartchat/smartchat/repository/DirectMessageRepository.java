@@ -2,6 +2,7 @@ package com.smartchat.smartchat.repository;
 
 import com.smartchat.smartchat.entity.DirectMessage;
 import com.smartchat.smartchat.entity.User;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -12,14 +13,38 @@ import java.util.List;
 
 public interface DirectMessageRepository extends JpaRepository<DirectMessage, Long> {
 
-    @EntityGraph(attributePaths = {"sender", "receiver"})
+    /**
+     * One page of a conversation, newest first: the messages older than {@code beforeId}
+     * (keyset pagination, like room history). The entity graph loads senders and reply previews
+     * in the same query, so mapping a page doesn't cause N+1 queries.
+     */
+    @EntityGraph(attributePaths = {"sender", "receiver", "replyTo", "replyTo.sender"})
     @Query("""
             SELECT dm FROM DirectMessage dm
-            WHERE (dm.sender = :userA AND dm.receiver = :userB)
-               OR (dm.sender = :userB AND dm.receiver = :userA)
-            ORDER BY dm.sentAt ASC, dm.id ASC
+            WHERE ((dm.sender = :userA AND dm.receiver = :userB)
+                OR (dm.sender = :userB AND dm.receiver = :userA))
+              AND dm.id < :beforeId
+            ORDER BY dm.id DESC
             """)
-    List<DirectMessage> findConversation(@Param("userA") User userA, @Param("userB") User userB);
+    List<DirectMessage> findConversationPage(@Param("userA") User userA,
+                                             @Param("userB") User userB,
+                                             @Param("beforeId") Long beforeId,
+                                             Pageable pageable);
+
+    /** Case-insensitive search in one conversation. '!' escapes % and _ (see MessageService#escapeLike). */
+    @EntityGraph(attributePaths = {"sender", "receiver", "replyTo", "replyTo.sender"})
+    @Query("""
+            SELECT dm FROM DirectMessage dm
+            WHERE ((dm.sender = :userA AND dm.receiver = :userB)
+                OR (dm.sender = :userB AND dm.receiver = :userA))
+              AND dm.isDeleted = false
+              AND LOWER(dm.content) LIKE LOWER(CONCAT('%', :keyword, '%')) ESCAPE '!'
+            ORDER BY dm.id DESC
+            """)
+    List<DirectMessage> searchConversation(@Param("userA") User userA,
+                                           @Param("userB") User userB,
+                                           @Param("keyword") String keyword,
+                                           Pageable pageable);
 
     /**
      * The latest message of each conversation the user is in, newest conversation first.

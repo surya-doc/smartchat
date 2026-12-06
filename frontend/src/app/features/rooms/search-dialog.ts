@@ -8,10 +8,25 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { catchError, debounceTime, distinctUntilChanged, map, of, switchMap, tap } from 'rxjs';
-import { ChatMessage, Room } from '../../core/api/models';
-import { RoomsApi } from '../../core/api/rooms-api';
+import {
+  Observable,
+  catchError,
+  debounceTime,
+  distinctUntilChanged,
+  map,
+  of,
+  switchMap,
+  tap,
+} from 'rxjs';
+import { ChatMessage } from '../../core/api/models';
 import { problemMessage } from '../../core/http/problem-detail';
+
+/** What to search: a room's messages or one direct-message conversation. */
+export interface SearchDialogData {
+  /** e.g. "Search in #general" */
+  title: string;
+  search: (term: string) => Observable<ChatMessage[]>;
+}
 
 /** Text split around the search term, so matches can be highlighted without innerHTML. */
 export function highlightParts(text: string, term: string): { text: string; match: boolean }[] {
@@ -41,7 +56,7 @@ export function highlightParts(text: string, term: string): { text: string; matc
   templateUrl: './search-dialog.html',
 })
 export class SearchDialog {
-  protected readonly room = inject<Room>(MAT_DIALOG_DATA);
+  protected readonly data = inject<SearchDialogData>(MAT_DIALOG_DATA);
   protected readonly query = new FormControl('', { nonNullable: true });
   protected readonly results = signal<ChatMessage[] | null>(null);
   protected readonly searching = signal(false);
@@ -50,7 +65,6 @@ export class SearchDialog {
   protected readonly highlight = highlightParts;
 
   constructor() {
-    const api = inject(RoomsApi);
     // debounceTime: wait until the user pauses typing; switchMap: drop answers to older queries.
     this.query.valueChanges
       .pipe(
@@ -68,7 +82,7 @@ export class SearchDialog {
         switchMap((term) =>
           term.length < 2
             ? of(null)
-            : api.search(this.room.id, term).pipe(
+            : this.data.search(term).pipe(
                 catchError((error: unknown) => {
                   this.error.set(problemMessage(error));
                   return of([]);

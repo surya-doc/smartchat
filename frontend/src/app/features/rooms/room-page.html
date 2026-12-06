@@ -133,14 +133,7 @@
         }
       </div>
 
-      <div class="typing" aria-live="polite">
-        @if (typingText(); as text) {
-          <span class="typing-dots" aria-hidden="true"
-            ><span></span><span></span><span></span
-          ></span>
-          {{ text }}
-        }
-      </div>
+      <app-typing-indicator [text]="typingText()" />
 
       <app-composer
         [placeholder]="'Message ' + room.name"

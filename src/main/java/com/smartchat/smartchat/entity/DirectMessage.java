@@ -25,6 +25,10 @@ public class DirectMessage {
     @JoinColumn(name = "receiver_id", nullable = false)
     private User receiver;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "reply_to_id")
+    private DirectMessage replyTo;
+
     @Column(nullable = false, columnDefinition = "TEXT")
     private String content;
 
@@ -34,8 +38,12 @@ public class DirectMessage {
 
     @Column(nullable = false)
     @Builder.Default
+    private Boolean isEdited = false;
+
+    @Column(nullable = false)
+    @Builder.Default
     private Boolean isDeleted = false;
 
     @CreationTimestamp
     private LocalDateTime sentAt;
-}
+}

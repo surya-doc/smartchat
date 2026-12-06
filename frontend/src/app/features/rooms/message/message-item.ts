@@ -51,8 +51,6 @@ export class MessageItemComponent {
   /** Room admins may delete other people's messages. */
   readonly canModerate = input(false);
   readonly online = input(false);
-  /** False for direct messages, which have no reactions, replies or editing. */
-  readonly actions = input(true);
 
   readonly reply = output<ChatMessage>();
   readonly react = output<{ message: ChatMessage; emoji: string }>();
