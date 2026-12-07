@@ -24,6 +24,14 @@ spring:
       hibernate:
         jdbc:
           time_zone: UTC
+        # Lazy relations (sender, reply, attachment) of a page of messages load in batches of
+        # up to 50 ids per query instead of one query per message (the N+1 problem).
+        default_batch_fetch_size: 50
+
+  servlet:
+    multipart:
+      max-file-size: 25MB          # the largest (Premium) limit; per-plan limits are checked in FileService
+      max-request-size: 26MB
 
   flyway:
     enabled: true
@@ -74,6 +82,22 @@ app:
     poll-interval-ms: 500          # how often unpublished events are sent to Kafka
     batch-size: 100
     retention-days: 7              # published events older than this are deleted
+  files:
+    storage-dir: ${FILES_STORAGE_DIR:./data/uploads}
+    signing-secret: ${FILES_SIGNING_SECRET}      # signs download URLs; at least 32 bytes
+    url-ttl: 1h                    # signed download URLs stay valid for 1-2 hours
+    free-max-upload-size: 5MB
+    premium-max-upload-size: 25MB
+    avatar-max-upload-size: 5MB
+    orphan-ttl: 24h                # uploads never sent in a message are deleted after this
+    cleanup-interval-ms: 3600000
+  google:
+    client-id: ${GOOGLE_CLIENT_ID:}               # OAuth client id from Google Cloud; empty = Google sign-in off
+  billing:
+    webhook-secret: ${BILLING_WEBHOOK_SECRET}     # Stripe's "whsec_..." secret, or any long random string for the simulated checkout
+    stripe:
+      secret-key: ${STRIPE_SECRET_KEY:}           # "sk_test_..."; empty = use the built-in simulated checkout
+      api-base-url: https://api.stripe.com
 
 logging:
   level:

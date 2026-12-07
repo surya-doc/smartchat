@@ -1,0 +1,111 @@
+<div class="settings-page">
+  <h1>Your profile</h1>
+
+  @if (me(); as me) {
+    <section class="settings-card photo-card">
+      <span class="photo">
+        <app-avatar class="big" [name]="me.username" [url]="me.avatarUrl" />
+        @if (uploadingPhoto()) {
+          <span class="photo-busy"><mat-spinner diameter="32" aria-label="Uploading photo" /></span>
+        }
+      </span>
+      <div class="photo-text">
+        <h2 class="name">
+          {{ me.username }}
+          @if (me.tier === 'PREMIUM') {
+            <mat-icon class="premium-badge" aria-label="Premium member">workspace_premium</mat-icon>
+          }
+        </h2>
+        <p class="muted">PNG, JPG or GIF, up to 5 MB. It's cropped to a square.</p>
+        <div class="photo-actions">
+          <input
+            #photoInput
+            type="file"
+            accept="image/png,image/jpeg,image/gif"
+            hidden
+            (change)="onPhotoChosen($event)"
+          />
+          <button matButton="tonal" (click)="photoInput.click()" [disabled]="uploadingPhoto()">
+            <mat-icon>photo_camera</mat-icon> {{ me.avatarUrl ? 'Change photo' : 'Add a photo' }}
+          </button>
+          @if (me.avatarUrl) {
+            <button matButton (click)="removePhoto()" [disabled]="uploadingPhoto()">Remove</button>
+          }
+        </div>
+        @if (photoError(); as message) {
+          <p class="error" role="alert">{{ message }}</p>
+        }
+      </div>
+    </section>
+
+    <section class="settings-card">
+      <h2>Bio</h2>
+      <mat-form-field appearance="outline" class="bio-field">
+        <mat-label>Tell people a little about yourself</mat-label>
+        <textarea
+          matInput
+          [formControl]="bio"
+          rows="3"
+          [attr.maxlength]="maxBio"
+          (keydown.control.enter)="saveBio()"
+        ></textarea>
+        <mat-hint align="end">{{ bio.value.length }} / {{ maxBio }}</mat-hint>
+      </mat-form-field>
+      <div class="card-actions">
+        <button
+          matButton="filled"
+          (click)="saveBio()"
+          [disabled]="!bioChanged() || bio.invalid || savingBio()"
+        >
+          Save bio
+        </button>
+      </div>
+    </section>
+
+    <section class="settings-card">
+      <h2>Account</h2>
+      <dl class="details">
+        <dt>Username</dt>
+        <dd>{{ me.username }}</dd>
+        <dt>Email</dt>
+        <dd>{{ me.email }}</dd>
+        <dt>Sign-in</dt>
+        <dd>
+          @if (me.googleLinked && !me.hasPassword) {
+            Google
+          } @else if (me.googleLinked) {
+            Google, or email and password
+          } @else {
+            Email and password
+          }
+        </dd>
+        <dt>Member since</dt>
+        <dd>{{ me.createdAt | date: 'd MMMM yyyy' }}</dd>
+      </dl>
+    </section>
+
+    <section class="settings-card plan-card">
+      <div>
+        <h2>
+          @if (me.tier === 'PREMIUM') {
+            Premium plan
+          } @else {
+            Free plan
+          }
+        </h2>
+        <p class="muted">
+          @if (me.tier === 'PREMIUM' && me.premiumUntil) {
+            Active until {{ me.premiumUntil | date: 'd MMMM yyyy' }}.
+          }
+          You can send files up to {{ uploadLimit() }}.
+        </p>
+      </div>
+      <a matButton="outlined" routerLink="/billing">
+        <mat-icon>workspace_premium</mat-icon>
+        {{ me.tier === 'PREMIUM' ? 'Manage' : 'Get Premium' }}
+      </a>
+    </section>
+  } @else {
+    <div class="center loading"><mat-spinner diameter="40" aria-label="Loading profile" /></div>
+  }
+</div>

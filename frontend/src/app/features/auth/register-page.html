@@ -72,6 +72,12 @@
       </button>
     </form>
 
+    <app-google-sign-in
+      context="signup"
+      [returnUrl]="returnUrl()"
+      (error)="serverError.set($event)"
+    />
+
     <p class="auth-switch">
       Already have an account?
       <a routerLink="/login" [queryParams]="{ returnUrl: returnUrl() }">Sign in</a>

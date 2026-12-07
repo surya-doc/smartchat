@@ -5,11 +5,13 @@ import com.smartchat.smartchat.dto.chat.SendMessageRequest;
 import com.smartchat.smartchat.entity.Message;
 import com.smartchat.smartchat.entity.MessageReaction;
 import com.smartchat.smartchat.entity.Room;
+import com.smartchat.smartchat.entity.StoredFile;
 import com.smartchat.smartchat.entity.User;
 import com.smartchat.smartchat.event.RoomMessageEvent;
 import com.smartchat.smartchat.exception.BadRequestException;
 import com.smartchat.smartchat.exception.ForbiddenException;
 import com.smartchat.smartchat.exception.ResourceNotFoundException;
+import com.smartchat.smartchat.files.FileService;
 import com.smartchat.smartchat.messaging.OutboxService;
 import com.smartchat.smartchat.repository.MessageReactionRepository;
 import com.smartchat.smartchat.repository.MessageReactionRepository.ReactionCount;
@@ -47,6 +49,7 @@ public class MessageService {
     private final RoomAccessService roomAccessService;
     private final RateLimiter rateLimiter;
     private final OutboxService outboxService;
+    private final FileService fileService;
     private final ApplicationEventPublisher eventPublisher;
 
     public MessageResponse sendMessage(SendMessageRequest request, String email) {
@@ -55,15 +58,19 @@ public class MessageService {
         }
         roomAccessService.requireActiveMember(request.roomId(), email);
         rateLimiter.checkMessageRate(email);
-        String content = ContentRules.requireContent(request.content());
 
         User sender = userService.getByEmail(email);
+        StoredFile attachment = request.attachmentId() == null
+                ? null
+                : fileService.claimAttachment(request.attachmentId(), sender);
+        String content = ContentRules.requireContentOrAttachment(request.content(), attachment != null);
         Room room = roomRepository.getReferenceById(request.roomId()); // membership check proved it exists
 
         Message.MessageBuilder builder = Message.builder()
                 .content(content)
                 .room(room)
                 .sender(sender)
+                .attachment(attachment)
                 .senderType(Message.SenderType.USER);
 
         if (request.replyToId() != null) {
@@ -137,6 +144,7 @@ public class MessageService {
 
         message.setIsDeleted(true);
         message.setContent(DELETED_PLACEHOLDER);
+        message.setAttachment(null); // the file is now unreferenced, so the cleanup job deletes it
         return publishChange(message);
     }
 
@@ -203,24 +211,40 @@ public class MessageService {
     }
 
     private MessageResponse toResponse(Message message, Map<String, Long> reactions) {
+        User sender = message.getSender();
         MessageResponse.MessageResponseBuilder builder = MessageResponse.builder()
                 .id(message.getId())
                 .content(message.getContent())
                 .roomId(message.getRoom().getId())
-                .senderUsername(message.getSender().getUsername())
+                .senderId(sender.getId())
+                .senderUsername(sender.getUsername())
+                .senderAvatarUrl(userService.avatarUrl(sender))
+                .senderPremium(userService.isPremium(sender))
                 .senderType(message.getSenderType().name())
                 .sentAt(message.getSentAt())
                 .isEdited(message.getIsEdited())
                 .isDeleted(message.getIsDeleted())
                 .reactions(reactions);
 
+        if (message.getAttachment() != null) {
+            builder.attachment(fileService.toAttachment(message.getAttachment()));
+        }
+
         Message replyTo = message.getReplyTo();
         if (replyTo != null) {
             builder.replyToId(replyTo.getId())
-                    .replyToContent(replyTo.getContent())
+                    .replyToContent(previewOf(replyTo.getContent(), replyTo.getAttachment()))
                     .replyToSenderUsername(replyTo.getSender().getUsername());
         }
         return builder.build();
+    }
+
+    /** Text to show for a message in a reply quote or a conversation list: a file-only message shows its file name. */
+    static String previewOf(String content, StoredFile attachment) {
+        if ((content == null || content.isBlank()) && attachment != null) {
+            return "📎 " + attachment.getOriginalName();
+        }
+        return content;
     }
 
     /** Escapes LIKE wildcards so searching for "50%" matches the text "50%", not everything. */

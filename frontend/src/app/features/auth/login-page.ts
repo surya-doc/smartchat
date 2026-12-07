@@ -9,6 +9,7 @@ import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { safeReturnUrl } from '../../core/auth/return-url';
 import { problemMessage } from '../../core/http/problem-detail';
+import { GoogleSignIn } from './google-sign-in';
 
 @Component({
   selector: 'app-login-page',
@@ -20,6 +21,7 @@ import { problemMessage } from '../../core/http/problem-detail';
     MatIconModule,
     MatInputModule,
     MatProgressSpinnerModule,
+    GoogleSignIn,
   ],
   templateUrl: './login-page.html',
 })

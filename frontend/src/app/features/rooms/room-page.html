@@ -123,6 +123,7 @@
             (react)="react($event)"
             (edit)="edit($event)"
             (remove)="remove($event)"
+            (viewProfile)="showProfile($event)"
           />
         } @empty {
           <section class="empty-state small">
@@ -139,6 +140,7 @@
         [placeholder]="'Message ' + room.name"
         [sending]="sending()"
         [replyTo]="replyTarget()"
+        [maxFileBytes]="profile.me()?.uploadLimitBytes ?? null"
         (send)="send($event)"
         (typing)="onTyping($event)"
         (cancelReply)="replyTo.set(null)"

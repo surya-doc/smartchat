@@ -1,0 +1,135 @@
+.banner {
+  max-width: 760px;
+
+  .banner-text {
+    flex: 1;
+  }
+
+  button {
+    margin: -8px -4px -8px 0;
+  }
+}
+
+.status-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+
+  h2 {
+    margin-bottom: 4px;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  .status-icon {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    font-size: 40px;
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  &.premium {
+    border-color: #c9a227;
+
+    .status-icon {
+      color: #c9a227;
+    }
+  }
+}
+
+.plan-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+
+  h2 {
+    margin-bottom: 4px;
+  }
+}
+
+.price {
+  margin: 0;
+  font: var(--mat-sys-headline-small);
+
+  .muted {
+    font: var(--mat-sys-body-medium);
+  }
+}
+
+.perks {
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 0;
+  }
+
+  mat-icon {
+    color: var(--mat-sys-primary);
+  }
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.payments {
+  width: 100%;
+  border-collapse: collapse;
+  font: var(--mat-sys-body-medium);
+
+  th,
+  td {
+    padding: 10px 12px 10px 0;
+    text-align: left;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
+  }
+
+  th {
+    font: var(--mat-sys-label-large);
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  .amount {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .reference {
+    margin-left: 4px;
+    color: var(--mat-sys-on-surface-variant);
+    font: var(--mat-sys-body-small);
+  }
+}
+
+.status {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font: var(--mat-sys-label-medium);
+  background: var(--mat-sys-surface-container-high);
+
+  &.status-completed {
+    background: var(--mat-sys-tertiary-container);
+    color: var(--mat-sys-on-tertiary-container);
+  }
+
+  &.status-failed {
+    background: var(--mat-sys-error-container);
+    color: var(--mat-sys-on-error-container);
+  }
+}
+
+.loading {
+  min-height: 160px;
+}

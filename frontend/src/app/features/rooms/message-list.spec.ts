@@ -1,5 +1,11 @@
 import { ChatMessage } from '../../core/api/models';
-import { mergeMessages, toMessageItems, typingLabel, upsertMessage } from './message-list';
+import {
+  mergeMessages,
+  previewText,
+  toMessageItems,
+  typingLabel,
+  upsertMessage,
+} from './message-list';
 
 function message(id: number, sender: string, sentAt: string): ChatMessage {
   return {
@@ -82,5 +88,42 @@ describe('typingLabel', () => {
     [['alice', 'bob', 'carol'], 'Several people are typing…'],
   ])('%j -> %s', (names, expected) => {
     expect(typingLabel(names)).toBe(expected);
+  });
+});
+
+describe('previewText', () => {
+  const base = {
+    id: 1,
+    content: 'hello',
+    roomId: 1,
+    senderUsername: 'alice',
+    senderType: 'USER',
+    sentAt: '2026-12-06T10:00:00',
+    isEdited: false,
+    isDeleted: false,
+    replyToId: null,
+    replyToContent: null,
+    replyToSenderUsername: null,
+    reactions: null,
+  };
+
+  it('quotes the text, or the file name when there is no text', () => {
+    expect(previewText(base)).toBe('hello');
+    expect(
+      previewText({
+        ...base,
+        content: '',
+        attachment: {
+          id: 9,
+          name: 'plan.pdf',
+          contentType: 'application/pdf',
+          size: 10,
+          url: '/api/files/9',
+          image: false,
+          width: null,
+          height: null,
+        },
+      }),
+    ).toBe('📎 plan.pdf');
   });
 });

@@ -32,8 +32,8 @@
 .composer {
   display: flex;
   align-items: flex-end;
-  gap: 8px;
-  padding: 8px 8px 8px 16px;
+  gap: 4px;
+  padding: 8px 8px 8px 4px;
   border: 1px solid var(--mat-sys-outline);
   border-radius: 24px;
   background: var(--mat-sys-surface-container-lowest);
@@ -64,9 +64,82 @@
   .send:not([disabled]) {
     color: var(--mat-sys-primary);
   }
+
+  .attach {
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  .hidden-input {
+    display: none;
+  }
+
+  &.dragging {
+    border-style: dashed;
+    border-color: var(--mat-sys-primary);
+    background: var(--mat-sys-primary-container);
+  }
+}
+
+// The file waiting to be sent, attached to the top of the box like the reply bar.
+.file-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 4px 8px 12px;
+  border: 1px solid var(--mat-sys-outline);
+  border-bottom: 0;
+  border-radius: 16px 16px 0 0;
+  background: var(--mat-sys-surface-container);
+
+  &.has-reply {
+    border-radius: 0;
+  }
+
+  .file-preview {
+    width: 48px;
+    height: 48px;
+    border-radius: 8px;
+    object-fit: cover;
+  }
+
+  .file-type {
+    width: 40px;
+    height: 40px;
+    font-size: 32px;
+    color: var(--mat-sys-primary);
+  }
+
+  .file-info {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    font: var(--mat-sys-body-small);
+  }
+
+  .file-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: var(--mat-sys-label-large);
+  }
+
+  .file-size {
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  .file-error {
+    color: var(--mat-sys-error);
+  }
 }
 
 .composer.has-reply {
   border-top-left-radius: 0;
   border-top-right-radius: 0;
+}
+
+// Reply bar and file bar stacked: only the top one keeps rounded corners.
+.reply-bar + .file-bar {
+  border-radius: 0;
 }

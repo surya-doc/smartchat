@@ -5,6 +5,7 @@ import com.smartchat.smartchat.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationProvider;
@@ -47,6 +48,10 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/ws/**").permitAll()   // STOMP CONNECT is authenticated by StompAuthChannelInterceptor
+                        // Downloads carry their own proof (a signed, expiring URL), so <img src> works without a JWT.
+                        .requestMatchers(HttpMethod.GET, "/api/files/*").permitAll()
+                        // Called by the payment provider, authenticated by the webhook signature instead.
+                        .requestMatchers(HttpMethod.POST, "/api/billing/webhook").permitAll()
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated())
                 // Missing or invalid token -> 401 instead of Spring's default 403.
@@ -70,12 +75,15 @@ public class SecurityConfig {
         return source;
     }
 
-    /** Users log in with their email, so the Spring Security "username" is the email. */
+    /**
+     * Users log in with their email, so the Spring Security "username" is the email.
+     * Accounts created with Google have no password; an empty hash never matches any password.
+     */
     @Bean
     public UserDetailsService userDetailsService() {
         return email -> userRepository.findByEmail(email)
                 .map(user -> User.withUsername(user.getEmail())
-                        .password(user.getPassword())
+                        .password(user.getPassword() == null ? "" : user.getPassword())
                         .roles(user.getTier().name())
                         .build())
                 .orElseThrow(() -> new UsernameNotFoundException("User not found: " + email));

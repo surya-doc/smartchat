@@ -37,6 +37,22 @@ export const routes: Routes = [
         loadComponent: () => import('./features/dm/dm-page').then((m) => m.DmPage),
       },
       {
+        path: 'profile',
+        title: 'Your profile · SmartChat',
+        loadComponent: () => import('./features/profile/profile-page').then((m) => m.ProfilePage),
+      },
+      {
+        path: 'billing',
+        title: 'Premium & payments · SmartChat',
+        loadComponent: () => import('./features/billing/billing-page').then((m) => m.BillingPage),
+      },
+      {
+        path: 'billing/checkout/:sessionId',
+        title: 'Checkout · SmartChat',
+        loadComponent: () =>
+          import('./features/billing/simulated-checkout').then((m) => m.SimulatedCheckout),
+      },
+      {
         path: 'invite/:token',
         title: 'Joining room · SmartChat',
         loadComponent: () => import('./features/rooms/accept-invite').then((m) => m.AcceptInvite),

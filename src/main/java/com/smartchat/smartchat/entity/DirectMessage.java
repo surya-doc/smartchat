@@ -29,6 +29,11 @@ public class DirectMessage {
     @JoinColumn(name = "reply_to_id")
     private DirectMessage replyTo;
 
+    /** An uploaded file sent with the message (content may then be empty). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "attachment_id")
+    private StoredFile attachment;
+
     @Column(nullable = false, columnDefinition = "TEXT")
     private String content;
 

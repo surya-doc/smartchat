@@ -4,6 +4,7 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
   afterRenderEffect,
   computed,
   inject,
@@ -41,14 +42,22 @@ import { AuthService } from '../../core/auth/auth.service';
 import { problemMessage } from '../../core/http/problem-detail';
 import { RealtimeService } from '../../core/realtime/realtime.service';
 import { Notifier } from '../../core/ui/notifier';
-import { Composer, ReplyTarget } from '../../shared/composer';
+import { Composer, ComposerMessage, ReplyTarget } from '../../shared/composer';
 import { confirm } from '../../shared/confirm-dialog';
 import { TypingIndicator } from '../../shared/typing-indicator';
 import { NotificationStore } from '../notifications/notification-store';
 import { PresenceStore } from '../presence/presence-store';
+import { openUserProfile } from '../profile/user-profile-dialog';
+import { ProfileStore } from '../profile/profile-store';
 import { JoinRequestsDialog } from './join-requests-dialog';
 import { MessageItemComponent } from './message/message-item';
-import { mergeMessages, toMessageItems, typingLabel, upsertMessage } from './message-list';
+import {
+  mergeMessages,
+  previewText,
+  toMessageItems,
+  typingLabel,
+  upsertMessage,
+} from './message-list';
 import { RoomStore } from './room-store';
 import { SearchDialog, SearchDialogData } from './search-dialog';
 
@@ -96,6 +105,9 @@ export class RoomPage {
   private readonly notifications = inject(NotificationStore);
   private readonly notifier = inject(Notifier);
   private readonly dialog = inject(MatDialog);
+  private readonly injector = inject(Injector);
+  /** For the upload limit shown to the composer. */
+  protected readonly profile = inject(ProfileStore);
   private readonly clipboard = inject(Clipboard);
   private readonly title = inject(Title);
   private readonly auth = inject(AuthService);
@@ -127,7 +139,7 @@ export class RoomPage {
   protected readonly replyTo = signal<ChatMessage | null>(null);
   protected readonly replyTarget = computed<ReplyTarget | null>(() => {
     const message = this.replyTo();
-    return message ? { username: message.senderUsername, content: message.content } : null;
+    return message ? { username: message.senderUsername, content: previewText(message) } : null;
   });
   protected readonly sending = signal(false);
   protected readonly creatingInvite = signal(false);
@@ -301,7 +313,7 @@ export class RoomPage {
 
   // ---------- sending ----------
 
-  protected send(content: string): void {
+  protected send({ content, attachmentId }: ComposerMessage): void {
     const room = this.room();
     if (!room || this.sending()) {
       return;
@@ -309,7 +321,7 @@ export class RoomPage {
     this.sending.set(true);
     // Sent over REST so failures (validation, the 429 rate limit) come back as normal HTTP
     // errors; everyone else, and our other tabs, get the message over the WebSocket.
-    this.api.postMessage(room.id, content, this.replyTo()?.id).subscribe({
+    this.api.postMessage(room.id, content, this.replyTo()?.id, attachmentId).subscribe({
       next: (message) => {
         this.sending.set(false);
         this.composer()?.reset();
@@ -320,6 +332,11 @@ export class RoomPage {
       // The error interceptor already shows why; the composer keeps the text.
       error: () => this.sending.set(false),
     });
+  }
+
+  /** Clicking a sender's name or avatar. */
+  protected showProfile(userId: number): void {
+    openUserProfile(this.dialog, this.injector, userId);
   }
 
   protected startReply(message: ChatMessage): void {

@@ -10,7 +10,7 @@
 ## Conventions
 
 - **Layers:** controller → service → repository. Controllers stay thin; services return DTOs, never entities.
-- **Errors:** throw `ResourceNotFoundException` (404), `ForbiddenException` (403), `ConflictException` (409) or `BadRequestException` (400). `GlobalExceptionHandler` turns them into RFC 9457 ProblemDetail JSON. Never throw a bare `RuntimeException`.
+- **Errors:** throw `ResourceNotFoundException` (404), `ForbiddenException` (403), `ConflictException` (409), `BadRequestException` (400), `UnauthorizedException` (401), `FileTooLargeException` (413) or `UnsupportedFileTypeException` (415). `GlobalExceptionHandler` turns them into RFC 9457 ProblemDetail JSON. Never throw a bare `RuntimeException`.
 - **Identity:** the Spring Security principal name is the user's **email**, both for REST (`@AuthenticationPrincipal UserDetails#getUsername`) and STOMP (`Principal#getName`). User WebSocket destinations are addressed by email.
 - **Authorization:** room access goes through `RoomAccessService` (REST, STOMP handlers, and SUBSCRIBE in `StompAuthChannelInterceptor`).
 - **Real-time:** services publish `RoomMessageEvent` / `UserQueueEvent`; `RealtimeEventRelay` pushes them **after the transaction commits** through `WebSocketPublisher`, which goes via Redis Pub/Sub so every instance delivers to its own sessions. Only `RealtimeRedisSubscriber` talks to `SimpMessagingTemplate`.
@@ -20,7 +20,10 @@
 - **Schema:** Flyway owns it (`src/main/resources/db/migration`). Hibernate runs with `ddl-auto: validate`. Never edit a migration that has been merged; add a new `V<n>__...sql`.
 - **Queries:** avoid N+1 (use `@EntityGraph` or batch queries); use bulk `@Modifying` updates for mass changes.
 - **Config:** everything environment-specific comes from env vars (`application.yml`); local values live in `application-dev.yml`. Personal overrides go in `application-local.yml` (gitignored).
-- **Tests:** API tests extend `IntegrationTestBase` (shared context + MySQL container); each test registers its own users so tests stay independent.
+- **Files:** uploads go through `FileService` (type detected from the bytes by `FileTypeDetector`, bytes in `FileStorage`, metadata in `stored_files`). Responses only ever contain signed URLs from `FileUrlSigner`; never expose a storage key or a permanent file URL.
+- **Payments:** only a signature-checked webhook (`BillingService#handleWebhook`) may complete a payment or grant Premium. Prices come from `PremiumPlan`, never from the request. New provider events must stay idempotent (event ids in `payment_webhook_events`).
+- **Time:** inject `Clock` (from `ClockConfig`) instead of calling `LocalDateTime.now()` in new code, so tests can control it.
+- **Tests:** API tests extend `IntegrationTestBase` (shared context + MySQL container); each test registers its own users so tests stay independent. Google is never called from tests: stub `googleTokenVerifier` (a `@MockitoBean` on the base class).
 
 ### Frontend (`frontend/`)
 
@@ -28,10 +31,11 @@
 - **Components:** standalone, `inject()` instead of constructor parameters, signals for state, `input()`/`output()` functions, built-in control flow (`@if`, `@for`).
 - **State:** small signal-based stores (`RoomStore`). A store that belongs to a logged-in session is provided by `Shell`, so it is discarded on logout.
 - **Real-time:** one STOMP connection per login (`RealtimeService`). Use `realtime.watch(destination)`, which returns an Observable and re-subscribes after a reconnect; listen to `realtime.reconnected` to reload anything missed. Only subscribe to a room topic once the room loaded with a `role` (the server drops the connection on a forbidden SUBSCRIBE).
-- **Per-login services** (`RealtimeService`, `RoomStore`, `DmStore`, `PresenceStore`, `NotificationStore`) are provided by `Shell`. A dialog that needs them must be opened with `injector` set, because MatDialog uses the root injector by default.
+- **Per-login services** (`RealtimeService`, `RoomStore`, `DmStore`, `PresenceStore`, `NotificationStore`, `ProfileStore`) are provided by `Shell`. A dialog that needs them must be opened with `injector` set, because MatDialog uses the root injector by default.
 - **Direct-message queues:** `/user/queue/dm` is only for new messages (they count as unread and can notify); edits, deletes and reactions go to `/user/queue/dm-updates`. Keep it that way, or an edit will show up as a new unread message.
 - **HTTP:** API calls go through the `core/api` clients. `authInterceptor` adds the JWT and logs out on 401; `errorInterceptor` shows the ProblemDetail `detail` as a snackbar. Pass `skipErrorToast()` when a component shows the error itself (forms).
 - **Forms:** reactive forms with the same rules as the backend DTOs; server field errors are put on the controls with `applyServerErrors`.
+- **Avatars and files:** show users with `<app-avatar [name] [url]>` (falls back to initials); turn the API's relative signed URLs into full ones with `fileUrl()`.
 - **Styling:** only Material system variables (`--mat-sys-*`), so light and dark mode both work. Format with Prettier (`npx prettier --write src`).
 
 ## Workflow

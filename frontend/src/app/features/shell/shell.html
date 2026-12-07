@@ -88,9 +88,7 @@
             [attr.aria-current]="dmLink.isActive ? 'page' : null"
           >
             <span matListItemIcon class="avatar-wrap small" aria-hidden="true">
-              <span class="avatar" [style.--hue]="hueOf(conversation.username)">{{
-                initialsOf(conversation.username)
-              }}</span>
+              <app-avatar [name]="conversation.username" [url]="conversation.avatarUrl" />
               @if (presence.isOnline(conversation.username)) {
                 <span class="online-dot"></span>
               }
@@ -113,19 +111,40 @@
     </div>
 
     <div class="me">
-      <span class="avatar-wrap" aria-hidden="true">
-        <span class="avatar" [style.--hue]="avatarHue()">{{ initials() }}</span>
+      <a routerLink="/profile" class="avatar-wrap" aria-label="Your profile">
+        <app-avatar [name]="username()" [url]="profile.me()?.avatarUrl" />
         @if (realtime.state() === 'online') {
           <span class="online-dot"></span>
         }
-      </span>
+      </a>
       <div class="me-text">
-        <span class="me-name">{{ username() }}</span>
-        <span class="me-tier">{{ auth.session()?.tier | titlecase }} plan</span>
+        <span class="me-name">
+          {{ username() }}
+          @if (profile.isPremium()) {
+            <mat-icon class="premium-badge" aria-label="Premium member">workspace_premium</mat-icon>
+          }
+        </span>
+        <span class="me-tier">{{ planLabel() }}</span>
       </div>
-      <button matIconButton (click)="auth.logout()" matTooltip="Sign out" aria-label="Sign out">
-        <mat-icon>logout</mat-icon>
+      <button
+        matIconButton
+        [matMenuTriggerFor]="accountMenu"
+        matTooltip="Account"
+        aria-label="Account menu"
+      >
+        <mat-icon>more_vert</mat-icon>
       </button>
+      <mat-menu #accountMenu="matMenu" xPosition="before" yPosition="above">
+        <a mat-menu-item routerLink="/profile">
+          <mat-icon>account_circle</mat-icon><span>Profile</span>
+        </a>
+        <a mat-menu-item routerLink="/billing">
+          <mat-icon>workspace_premium</mat-icon><span>Premium &amp; payments</span>
+        </a>
+        <button mat-menu-item (click)="auth.logout()">
+          <mat-icon>logout</mat-icon><span>Sign out</span>
+        </button>
+      </mat-menu>
     </div>
   </mat-sidenav>
 

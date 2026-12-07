@@ -99,10 +99,26 @@
   }
 
   .me-name {
+    display: flex;
+    align-items: center;
+    gap: 4px;
     font: var(--mat-sys-title-small);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .premium-badge {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
+    color: #c9a227;
+  }
+
+  a.avatar-wrap {
+    color: inherit;
+    border-radius: 50%;
   }
 
   .me-tier {

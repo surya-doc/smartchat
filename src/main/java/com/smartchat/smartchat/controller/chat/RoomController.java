@@ -96,7 +96,7 @@ public class RoomController {
                                                        @Valid @RequestBody PostMessageRequest request,
                                                        @AuthenticationPrincipal UserDetails user) {
         MessageResponse message = messageService.sendMessage(
-                new SendMessageRequest(roomId, request.content(), request.replyToId()), user.getUsername());
+                new SendMessageRequest(roomId, request.content(), request.replyToId(), request.attachmentId()), user.getUsername());
         return ResponseEntity.status(HttpStatus.CREATED).body(message);
     }
 

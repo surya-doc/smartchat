@@ -13,6 +13,7 @@ const ICONS: Record<NotificationType, string> = {
   JOIN_REQUEST: 'person_add',
   JOIN_APPROVED: 'how_to_reg',
   JOIN_REJECTED: 'block',
+  PAYMENT_SUCCEEDED: 'workspace_premium',
 };
 
 @Component({

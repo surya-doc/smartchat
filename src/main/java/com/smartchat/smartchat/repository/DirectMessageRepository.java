@@ -13,6 +13,9 @@ import java.util.List;
 
 public interface DirectMessageRepository extends JpaRepository<DirectMessage, Long> {
 
+    boolean existsByAttachment_Id(Long attachmentId);
+
+
     /**
      * One page of a conversation, newest first: the messages older than {@code beforeId}
      * (keyset pagination, like room history). The entity graph loads senders and reply previews

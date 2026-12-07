@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { skipErrorToast } from '../http/http-context';
 import { apiUrl } from './api-url';
-import { UserSummary } from './models';
+import { UserProfile, UserSummary } from './models';
 
 @Injectable({ providedIn: 'root' })
 export class UsersApi {
@@ -23,5 +23,23 @@ export class UsersApi {
     return this.http.get<UserSummary>(apiUrl(`/api/users/${userId}`), {
       context: skipErrorToast(),
     });
+  }
+
+  me(): Observable<UserProfile> {
+    return this.http.get<UserProfile>(apiUrl('/api/users/me'));
+  }
+
+  updateProfile(bio: string): Observable<UserProfile> {
+    return this.http.put<UserProfile>(apiUrl('/api/users/me'), { bio });
+  }
+
+  uploadAvatar(file: File): Observable<UserProfile> {
+    const form = new FormData();
+    form.append('file', file, file.name);
+    return this.http.post<UserProfile>(apiUrl('/api/users/me/avatar'), form);
+  }
+
+  removeAvatar(): Observable<UserProfile> {
+    return this.http.delete<UserProfile>(apiUrl('/api/users/me/avatar'));
   }
 }

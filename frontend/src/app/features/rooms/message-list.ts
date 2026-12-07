@@ -92,3 +92,11 @@ export function typingLabel(usernames: string[]): string | null {
   }
   return 'Several people are typing…';
 }
+
+/** A message's text for a reply quote: a file-only message shows its file name. */
+export function previewText(message: ChatMessage): string {
+  if (!message.content && message.attachment) {
+    return `📎 ${message.attachment.name}`;
+  }
+  return message.content;
+}

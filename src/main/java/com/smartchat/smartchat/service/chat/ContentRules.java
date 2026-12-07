@@ -22,6 +22,20 @@ final class ContentRules {
         return content;
     }
 
+    /**
+     * A message needs text, an attachment, or both. With an attachment the text is an optional
+     * caption, stored as "" when left out (the column is NOT NULL).
+     */
+    static String requireContentOrAttachment(String content, boolean hasAttachment) {
+        if (hasAttachment && (content == null || content.isBlank())) {
+            return "";
+        }
+        if (content == null || content.isBlank()) {
+            throw new BadRequestException("Write a message or attach a file.");
+        }
+        return requireContent(content);
+    }
+
     static String requireEmoji(String emoji) {
         String value = emoji == null ? "" : emoji.trim();
         if (value.isEmpty() || value.length() > MessageLimits.MAX_EMOJI_LENGTH) {

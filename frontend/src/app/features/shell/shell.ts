@@ -1,5 +1,5 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { TitleCasePipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { Component, Injector, computed, inject, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
@@ -16,12 +16,13 @@ import { filter, map } from 'rxjs';
 import { UserSummary } from '../../core/api/models';
 import { AuthService } from '../../core/auth/auth.service';
 import { RealtimeService } from '../../core/realtime/realtime.service';
-import { avatarHue, initials } from '../../core/ui/avatar';
+import { UserAvatar } from '../../shared/user-avatar';
 import { DmStore } from '../dm/dm-store';
 import { NewDmDialog } from '../dm/new-dm-dialog';
 import { NotificationBell } from '../notifications/notification-bell';
 import { NotificationStore } from '../notifications/notification-store';
 import { PresenceStore } from '../presence/presence-store';
+import { ProfileStore } from '../profile/profile-store';
 import { RoomDialogs } from '../rooms/room-dialogs';
 import { RoomStore } from '../rooms/room-store';
 
@@ -30,7 +31,7 @@ import { RoomStore } from '../rooms/room-store';
   selector: 'app-shell',
   imports: [
     NotificationBell,
-    TitleCasePipe,
+    UserAvatar,
     RouterLink,
     RouterLinkActive,
     RouterOutlet,
@@ -45,7 +46,16 @@ import { RoomStore } from '../rooms/room-store';
   ],
   // One of each per login: created when the shell appears after sign-in, destroyed at logout
   // (which also closes the WebSocket). Child pages and dialogs opened from here share them.
-  providers: [RealtimeService, RoomStore, DmStore, PresenceStore, NotificationStore, RoomDialogs],
+  providers: [
+    RealtimeService,
+    RoomStore,
+    DmStore,
+    PresenceStore,
+    NotificationStore,
+    ProfileStore,
+    RoomDialogs,
+    DatePipe,
+  ],
   templateUrl: './shell.html',
   styleUrl: './shell.scss',
 })
@@ -56,6 +66,8 @@ export class Shell {
   protected readonly realtime = inject(RealtimeService);
   protected readonly dms = inject(DmStore);
   protected readonly presence = inject(PresenceStore);
+  protected readonly profile = inject(ProfileStore);
+  private readonly datePipe = inject(DatePipe);
   private readonly dialog = inject(MatDialog);
   private readonly injector = inject(Injector);
   private readonly router = inject(Router);
@@ -67,10 +79,16 @@ export class Shell {
     { initialValue: false },
   );
   protected readonly username = computed(() => this.auth.session()?.username ?? '');
-  protected readonly initials = computed(() => initials(this.username()));
-  protected readonly avatarHue = computed(() => avatarHue(this.username()));
-  protected readonly initialsOf = initials;
-  protected readonly hueOf = avatarHue;
+  /** "Premium until 5 Jan 2027" or "Free plan". The profile knows when Premium ends; the session doesn't. */
+  protected readonly planLabel = computed(() => {
+    const me = this.profile.me();
+    if (me?.tier === 'PREMIUM' && me.premiumUntil) {
+      return `Premium until ${this.datePipe.transform(me.premiumUntil, 'd MMM yyyy')}`;
+    }
+    return me
+      ? 'Free plan'
+      : `${this.auth.session()?.tier === 'PREMIUM' ? 'Premium' : 'Free'} plan`;
+  });
 
   private readonly sidenav = viewChild.required(MatSidenav);
 

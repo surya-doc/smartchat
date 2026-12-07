@@ -97,7 +97,7 @@ class DirectMessageApiTests extends IntegrationTestBase {
     }
 
     @Test
-    void blankContentIsRejectedByValidation() throws Exception {
+    void blankContentWithoutAnAttachmentIsRejected() throws Exception {
         TestUser alice = registerUser();
         TestUser bob = registerUser();
         long bobId = userRepository.findByEmail(bob.email()).orElseThrow().getId();
@@ -107,7 +107,7 @@ class DirectMessageApiTests extends IntegrationTestBase {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"receiverId\": %d, \"content\": \"   \"}".formatted(bobId)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors.content").exists());
+                .andExpect(jsonPath("$.detail").value("Write a message or attach a file."));
     }
 
     @Test

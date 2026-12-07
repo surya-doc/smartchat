@@ -14,6 +14,10 @@ spring:
 app:
   jwt:
     secret: dev-only-secret-change-me-in-production-0123456789
+  files:
+    signing-secret: dev-only-file-url-signing-secret-0123456789
+  billing:
+    webhook-secret: whsec_dev_only_webhook_secret_0123456789
   frontend-url: http://localhost:4200
   cors-allowed-origins: http://localhost:4200
 

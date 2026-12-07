@@ -20,6 +20,8 @@ export function notificationLink(notification: AppNotification): unknown[] | nul
       return ['/rooms', notification.referenceId];
     case 'DIRECT_MESSAGE':
       return ['/dm', notification.referenceId]; // referenceId is the sender's user id
+    case 'PAYMENT_SUCCEEDED':
+      return ['/billing']; // referenceId is the payment id
     default:
       return null;
   }

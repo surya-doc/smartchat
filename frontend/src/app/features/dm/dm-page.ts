@@ -3,6 +3,7 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
   afterRenderEffect,
   computed,
   inject,
@@ -36,13 +37,21 @@ import { UsersApi } from '../../core/api/users-api';
 import { AuthService } from '../../core/auth/auth.service';
 import { problemMessage } from '../../core/http/problem-detail';
 import { RealtimeService } from '../../core/realtime/realtime.service';
-import { avatarHue, initials } from '../../core/ui/avatar';
-import { Composer, ReplyTarget } from '../../shared/composer';
+import { Composer, ComposerMessage, ReplyTarget } from '../../shared/composer';
+import { UserAvatar } from '../../shared/user-avatar';
 import { confirm } from '../../shared/confirm-dialog';
 import { TypingIndicator } from '../../shared/typing-indicator';
 import { PresenceStore } from '../presence/presence-store';
+import { openUserProfile } from '../profile/user-profile-dialog';
+import { ProfileStore } from '../profile/profile-store';
 import { MessageItemComponent } from '../rooms/message/message-item';
-import { mergeMessages, toMessageItems, typingLabel, upsertMessage } from '../rooms/message-list';
+import {
+  mergeMessages,
+  previewText,
+  toMessageItems,
+  typingLabel,
+  upsertMessage,
+} from '../rooms/message-list';
 import { SearchDialog, SearchDialogData } from '../rooms/search-dialog';
 import { DmStore } from './dm-store';
 
@@ -55,7 +64,10 @@ export function dmToChatMessage(dm: DirectMessage): ChatMessage {
     id: dm.id,
     content: dm.content,
     roomId: 0,
+    senderId: dm.senderId,
     senderUsername: dm.senderUsername,
+    senderAvatarUrl: dm.senderAvatarUrl ?? null,
+    senderPremium: dm.senderPremium ?? null,
     senderType: 'USER',
     sentAt: dm.sentAt,
     isEdited: dm.isEdited,
@@ -64,6 +76,7 @@ export function dmToChatMessage(dm: DirectMessage): ChatMessage {
     replyToContent: dm.replyToContent,
     replyToSenderUsername: dm.replyToSenderUsername,
     reactions: dm.reactions,
+    attachment: dm.attachment ?? null,
   };
 }
 
@@ -92,6 +105,7 @@ type DmEvent =
     Composer,
     MessageItemComponent,
     TypingIndicator,
+    UserAvatar,
   ],
   templateUrl: './dm-page.html',
   styleUrl: './dm-page.scss',
@@ -102,6 +116,9 @@ export class DmPage {
   private readonly store = inject(DmStore);
   private readonly realtime = inject(RealtimeService);
   private readonly dialog = inject(MatDialog);
+  private readonly injector = inject(Injector);
+  /** For the upload limit shown to the composer. */
+  protected readonly profile = inject(ProfileStore);
   private readonly auth = inject(AuthService);
   private readonly title = inject(Title);
   protected readonly presence = inject(PresenceStore);
@@ -124,8 +141,6 @@ export class DmPage {
   protected readonly loadingOlder = signal(false);
   protected readonly me = computed(() => this.auth.session()?.username);
   protected readonly sending = signal(false);
-  protected readonly initials = initials;
-  protected readonly avatarHue = avatarHue;
 
   /** When to hide the other person's "typing…" (epoch ms), or null when they aren't typing. */
   private readonly typingUntil = signal<number | null>(null);
@@ -139,7 +154,7 @@ export class DmPage {
   protected readonly replyTo = signal<ChatMessage | null>(null);
   protected readonly replyTarget = computed<ReplyTarget | null>(() => {
     const message = this.replyTo();
-    return message ? { username: message.senderUsername, content: message.content } : null;
+    return message ? { username: message.senderUsername, content: previewText(message) } : null;
   });
 
   private readonly composer = viewChild(Composer);
@@ -277,13 +292,13 @@ export class DmPage {
 
   // ---------- sending ----------
 
-  protected send(content: string): void {
+  protected send({ content, attachmentId }: ComposerMessage): void {
     const user = this.user();
     if (!user || this.sending()) {
       return;
     }
     this.sending.set(true);
-    this.dmApi.send(user.id, content, this.replyTo()?.id).subscribe({
+    this.dmApi.send(user.id, content, this.replyTo()?.id, attachmentId).subscribe({
       next: (dm) => {
         this.sending.set(false);
         this.composer()?.reset();
@@ -294,6 +309,11 @@ export class DmPage {
       // The error interceptor already shows why; the composer keeps the text.
       error: () => this.sending.set(false),
     });
+  }
+
+  /** Clicking a sender's name or avatar. */
+  protected showProfile(userId: number): void {
+    openUserProfile(this.dialog, this.injector, userId);
   }
 
   protected startReply(message: ChatMessage): void {

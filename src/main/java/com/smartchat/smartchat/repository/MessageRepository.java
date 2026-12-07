@@ -11,6 +11,9 @@ import java.util.List;
 
 public interface MessageRepository extends JpaRepository<Message, Long> {
 
+    boolean existsByAttachment_Id(Long attachmentId);
+
+
     /**
      * Latest 50 messages, newest first. The entity graph loads sender and reply in the
      * same SQL query, so mapping 50 messages doesn't trigger 50+ extra queries (N+1).
