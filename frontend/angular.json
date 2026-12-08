@@ -31,6 +31,8 @@
               }
             ],
             "styles": [
+              "@fontsource-variable/figtree/wght.css",
+              "@fontsource-variable/bricolage-grotesque/opsz.css",
               "src/styles.scss"
             ]
           },
@@ -39,7 +41,7 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "500kB",
+                  "maximumWarning": "550kB",
                   "maximumError": "1MB"
                 },
                 {

@@ -1,0 +1,88 @@
+// Shared by the sign-in and sign-up pages (both list this file in styleUrl), so these styles load
+// with those pages only. Wide screens: the SmartChat panel on the left, the form on the right.
+
+.auth-page {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--sc-canvas);
+
+  @media (min-width: 960px) {
+    grid-template-columns: minmax(0, 1.15fr) minmax(420px, 1fr);
+  }
+}
+
+.auth-side {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 72px 24px 40px;
+  box-sizing: border-box;
+}
+
+.auth-theme {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 420px;
+  padding: 36px 32px 28px;
+  box-sizing: border-box;
+  border-radius: 28px;
+  background: var(--sc-panel);
+  border: 1px solid var(--sc-edge);
+  box-shadow: var(--sc-shadow);
+
+  form {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  mat-form-field {
+    width: 100%;
+  }
+}
+
+.auth-header {
+  margin-bottom: 24px;
+
+  h1 {
+    margin: 18px 0 6px;
+    font-family: var(--sc-font-display);
+    font-size: 32px;
+    line-height: 1.1;
+    font-weight: 750;
+    letter-spacing: -0.025em;
+  }
+
+  p {
+    margin: 0;
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  // The showcase panel carries the brand on wide screens.
+  @media (min-width: 960px) {
+    .brand-mark {
+      display: none;
+    }
+
+    h1 {
+      margin-top: 0;
+    }
+  }
+}
+
+.auth-submit {
+  height: 48px;
+  margin-top: 8px;
+}
+
+.auth-switch {
+  margin: 20px 0 0;
+  text-align: center;
+  color: var(--mat-sys-on-surface-variant);
+}

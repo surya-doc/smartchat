@@ -32,12 +32,21 @@
   }
 
   &.premium {
-    border-color: #c9a227;
+    border-color: color-mix(in srgb, var(--sc-sun) 50%, transparent);
+    background: color-mix(in srgb, var(--sc-sun) 9%, var(--sc-panel));
 
     .status-icon {
-      color: #c9a227;
+      color: var(--sc-sun);
     }
   }
+}
+
+// The plan you can buy: outlined in the brand gradient.
+.plan {
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(var(--sc-panel), var(--sc-panel)) padding-box,
+    var(--sc-voice) border-box;
 }
 
 .plan-head {
@@ -54,10 +63,14 @@
 
 .price {
   margin: 0;
-  font: var(--mat-sys-headline-small);
+  font-family: var(--sc-font-display);
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
 
   .muted {
     font: var(--mat-sys-body-medium);
+    letter-spacing: normal;
   }
 }
 
@@ -74,7 +87,13 @@
   }
 
   mat-icon {
-    color: var(--mat-sys-primary);
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+    border-radius: 50%;
+    color: #fff;
+    background: var(--sc-voice);
+    font-variation-settings: 'wght' 700;
   }
 }
 

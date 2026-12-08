@@ -110,6 +110,7 @@ type DmEvent =
     TypingIndicator,
     UserAvatar,
   ],
+  host: { class: 'chat-surface doodles' },
   templateUrl: './dm-page.html',
   styleUrl: './dm-page.scss',
 })
@@ -137,6 +138,9 @@ export class DmPage {
 
   /** The :userId route param. */
   readonly userId = input.required<string>();
+  /** ?prompt= from the home page's SmartBot ideas: put it in the box, ready to send. */
+  readonly prompt = input<string>();
+  private prefilled: string | null = null;
 
   protected readonly state = signal<LoadState>({ status: 'loading' });
   protected readonly user = computed(() => {
@@ -211,6 +215,15 @@ export class DmPage {
         this.typingUntil.set(null);
       }
     }, 1000);
+
+    afterRenderEffect(() => {
+      const prompt = this.prompt();
+      const composer = this.composer();
+      if (prompt && composer && this.isBot() && prompt !== this.prefilled) {
+        this.prefilled = prompt;
+        composer.prefill(prompt);
+      }
+    });
 
     afterRenderEffect({
       write: () => {

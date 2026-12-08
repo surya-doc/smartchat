@@ -49,10 +49,10 @@
   }
   @case ('ready') {
     @if (room(); as room) {
-      <header class="room-header">
-        <mat-icon class="room-type" aria-hidden="true">{{
-          room.type === 'PRIVATE' ? 'lock' : 'tag'
-        }}</mat-icon>
+      <header class="room-header chat-header">
+        <span class="room-tile large" [style.--hue]="hue(room.name)" aria-hidden="true">
+          <mat-icon>{{ room.type === 'PRIVATE' ? 'lock' : 'tag' }}</mat-icon>
+        </span>
         <div class="room-title">
           <h1>{{ room.name }}</h1>
           @if (room.description) {

@@ -1,0 +1,92 @@
+// ---------- Room and direct-message pages ----------
+
+// Faint doodles (speech bubble, sparkle, paperclip, hash) behind chats, the home banner and the
+// sign-in panel. The pattern is a mask, so it takes the theme's colour.
+.doodles {
+  position: relative;
+  isolation: isolate;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: var(--sc-pattern-ink);
+    mask: var(--sc-pattern) 0 0 / 180px 180px repeat;
+  }
+}
+
+// RoomPage and DmPage (host classes `chat-surface doodles`).
+.chat-surface {
+  background: var(--sc-canvas);
+}
+
+// Frosted header over the doodles.
+.chat-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 12px 20px;
+  background: color-mix(in srgb, var(--sc-panel) 80%, transparent);
+  backdrop-filter: blur(14px) saturate(1.4);
+  border-bottom: 1px solid var(--sc-edge);
+
+  h1 {
+    margin: 0;
+    font: var(--mat-sys-title-large);
+    font-weight: 700;
+    letter-spacing: -0.015em;
+  }
+
+  p {
+    margin: 1px 0 0;
+    font: var(--mat-sys-body-small);
+    color: var(--mat-sys-on-surface-variant);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+// "Today" / "Yesterday" between messages.
+.day-divider {
+  display: flex;
+  justify-content: center;
+  margin: 18px 20px 8px;
+
+  span {
+    padding: 3px 12px;
+    border-radius: 999px;
+    font: var(--mat-sys-label-medium);
+    font-weight: 700;
+    color: var(--mat-sys-on-surface-variant);
+    background: color-mix(in srgb, var(--sc-panel) 85%, transparent);
+    border: 1px solid var(--sc-edge);
+    backdrop-filter: blur(8px);
+  }
+}
+
+// ---------- Main actions ----------
+
+// Filled buttons (Sign in, Create a room, Upgrade…) use the same gradient as your messages.
+.mat-mdc-unelevated-button:not(:disabled):not(.danger) {
+  --mat-button-filled-label-text-color: #fff;
+  background-image: var(--sc-voice);
+  box-shadow: 0 8px 20px -12px rgb(106 69 245 / 0.8);
+}
+
+// Check mark next to the current choice in a menu (the theme menu).
+.mat-mdc-menu-item .menu-check {
+  margin: 0 0 0 auto;
+  color: var(--mat-sys-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

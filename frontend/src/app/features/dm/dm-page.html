@@ -14,7 +14,7 @@
   }
   @case ('ready') {
     @if (user(); as user) {
-      <header class="dm-header">
+      <header class="dm-header chat-header">
         <span class="avatar-wrap" aria-hidden="true">
           <app-avatar [name]="user.username" [url]="user.avatarUrl" [bot]="isBot()" />
           @if (isBot() ? assistant.info()?.connected : presence.isOnline(user.username)) {

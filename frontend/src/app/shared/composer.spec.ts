@@ -58,6 +58,20 @@ describe('Composer', () => {
     expect(sent).toEqual(['hi']);
   });
 
+  it('can be prefilled with a suggested question, ready to send', () => {
+    const { fixture, el, sent } = setup();
+    fixture.componentInstance.prefill('Quiz me on Java collections');
+    fixture.detectChanges();
+
+    const box = el.querySelector('textarea')!;
+    expect(box.value).toBe('Quiz me on Java collections');
+    expect(document.activeElement).toBe(box);
+    expect(sent).toEqual([]); // nothing goes out until the user sends it
+
+    el.querySelector<HTMLButtonElement>('button.send')!.click();
+    expect(sent).toEqual(['Quiz me on Java collections']);
+  });
+
   it('keeps the send button disabled while the box is blank', () => {
     const { el, type } = setup();
     type('   ');

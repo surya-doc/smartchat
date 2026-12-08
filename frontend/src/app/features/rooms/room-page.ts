@@ -41,6 +41,7 @@ import { RoomsApi } from '../../core/api/rooms-api';
 import { AuthService } from '../../core/auth/auth.service';
 import { problemMessage } from '../../core/http/problem-detail';
 import { RealtimeService } from '../../core/realtime/realtime.service';
+import { avatarHue } from '../../core/ui/avatar';
 import { Notifier } from '../../core/ui/notifier';
 import { Composer, ComposerMessage, ReplyTarget } from '../../shared/composer';
 import { confirm } from '../../shared/confirm-dialog';
@@ -94,6 +95,7 @@ type RoomEvent =
     MessageItemComponent,
     TypingIndicator,
   ],
+  host: { class: 'chat-surface doodles' },
   templateUrl: './room-page.html',
   styleUrl: './room-page.scss',
 })
@@ -112,6 +114,8 @@ export class RoomPage {
   private readonly title = inject(Title);
   private readonly auth = inject(AuthService);
   protected readonly presence = inject(PresenceStore);
+  /** The room's colour, the same as in the sidebar. */
+  protected readonly hue = avatarHue;
 
   /** The :roomId route param, bound by withComponentInputBinding(). */
   readonly roomId = input.required<string>();

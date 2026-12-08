@@ -196,6 +196,12 @@ export class Composer {
     this.textarea()?.nativeElement.focus();
   }
 
+  /** Puts text in the box (a suggested question), replacing what was there, and focuses it. */
+  prefill(text: string): void {
+    this.draft.setValue(text);
+    this.focus();
+  }
+
   protected onKeydown(event: KeyboardEvent): void {
     if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
       event.preventDefault();

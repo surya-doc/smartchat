@@ -1,0 +1,153 @@
+<div class="home">
+  <section class="hero doodles">
+    <div class="hero-text">
+      <h1>{{ greeting() }}, {{ username() }}</h1>
+      <p class="hero-summary">{{ summary() }}</p>
+      <div class="hero-actions">
+        <button matButton="filled" (click)="dialogs.createRoom()">
+          <mat-icon>add_comment</mat-icon> Create a room
+        </button>
+        <button matButton="tonal" (click)="dialogs.browseRooms()">
+          <mat-icon>travel_explore</mat-icon> Browse public rooms
+        </button>
+        <button matButton="tonal" (click)="newMessage()">
+          <mat-icon>edit_square</mat-icon> New message
+        </button>
+      </div>
+    </div>
+    @if (onlinePeople().length) {
+      <div class="online">
+        <span class="stack" aria-hidden="true">
+          @for (person of onlinePeople().slice(0, 4); track person.userId) {
+            <app-avatar [name]="person.username" [url]="person.avatarUrl" />
+          }
+        </span>
+        <span class="online-text"
+          ><span class="pulse" aria-hidden="true"></span>{{ onlineLabel() }}</span
+        >
+      </div>
+    }
+  </section>
+
+  <div class="home-grid">
+    <section class="panel" aria-labelledby="home-rooms">
+      <header class="panel-head">
+        <h2 id="home-rooms">Your rooms</h2>
+        <button matIconButton (click)="dialogs.createRoom()" aria-label="Create a room">
+          <mat-icon>add</mat-icon>
+        </button>
+      </header>
+      @if (store.loading()) {
+        <div class="center"><mat-spinner diameter="28" aria-label="Loading rooms" /></div>
+      } @else {
+        <div class="rows">
+          @for (room of store.rooms(); track room.id) {
+            <a class="row" [routerLink]="['/rooms', room.id]">
+              <span class="room-tile large" [style.--hue]="hue(room.name)" aria-hidden="true">
+                <mat-icon>{{ room.type === 'PRIVATE' ? 'lock' : 'tag' }}</mat-icon>
+              </span>
+              <span class="row-text">
+                <span class="row-title">{{ room.name }}</span>
+                <span class="row-sub">{{
+                  room.description || (room.type === 'PRIVATE' ? 'Private room' : 'Public room')
+                }}</span>
+              </span>
+              @if (store.unreadFor(room.id); as count) {
+                <span class="unread-badge" [attr.aria-label]="count + ' unread messages'">{{
+                  count > 99 ? '99+' : count
+                }}</span>
+              }
+            </a>
+          } @empty {
+            <p class="panel-empty">
+              Rooms you create or join show up here. Public rooms are open to everyone; private
+              rooms need an invite.
+            </p>
+          }
+        </div>
+      }
+    </section>
+
+    <div class="side">
+      @if (assistant.info(); as bot) {
+        <section class="panel bot-panel" aria-labelledby="home-bot">
+          <header class="bot-head">
+            <app-avatar [name]="bot.botUsername" [url]="bot.botAvatarUrl" [bot]="true" />
+            <div>
+              <h2 id="home-bot">SmartBot <span class="ai-badge">AI</span></h2>
+              <p class="row-sub">{{ botStatus() }}</p>
+            </div>
+          </header>
+          <div class="ideas">
+            @for (idea of ideas; track idea) {
+              <a
+                class="idea"
+                [routerLink]="['/dm', bot.botUserId]"
+                [queryParams]="{ prompt: idea }"
+              >
+                <mat-icon aria-hidden="true">auto_awesome</mat-icon>{{ idea }}
+              </a>
+            }
+          </div>
+        </section>
+      }
+
+      <section class="panel" aria-labelledby="home-people">
+        <header class="panel-head">
+          <h2 id="home-people">Direct messages</h2>
+          <button matIconButton (click)="newMessage()" aria-label="New direct message">
+            <mat-icon>edit_square</mat-icon>
+          </button>
+        </header>
+        <div class="rows">
+          @for (person of people(); track person.userId) {
+            <a class="row" [routerLink]="['/dm', person.userId]">
+              <span class="avatar-wrap" aria-hidden="true">
+                <app-avatar [name]="person.username" [url]="person.avatarUrl" />
+                @if (presence.isOnline(person.username)) {
+                  <span class="online-dot"></span>
+                }
+              </span>
+              <span class="row-text">
+                <span class="row-title" [class.unread]="dms.unreadFor(person.userId) > 0">{{
+                  person.username
+                }}</span>
+                <span class="row-sub">{{ preview(person) }}</span>
+              </span>
+              <span class="row-meta">
+                <time
+                  [attr.datetime]="person.lastSentAt"
+                  [title]="person.lastSentAt | date: 'medium'"
+                  >{{ timeAgo(person.lastSentAt) }}</time
+                >
+                @if (dms.unreadFor(person.userId); as count) {
+                  <span class="unread-badge" [attr.aria-label]="count + ' unread messages'">{{
+                    count
+                  }}</span>
+                }
+              </span>
+            </a>
+          } @empty {
+            <p class="panel-empty">No conversations yet. Use New message to find someone.</p>
+          }
+        </div>
+      </section>
+
+      <a class="plan" routerLink="/billing" [class.premium]="profile.isPremium()">
+        <mat-icon aria-hidden="true">workspace_premium</mat-icon>
+        <span class="row-text">
+          @if (profile.isPremium()) {
+            <span class="row-title">You're on Premium</span>
+            <span class="row-sub">
+              Active until {{ profile.me()?.premiumUntil | date: 'd MMM yyyy' }}
+            </span>
+          } @else {
+            <span class="row-title">Free plan</span>
+            <span class="row-sub">Premium gets bigger files and a badge by your name</span>
+          }
+        </span>
+        <mat-icon class="go" aria-hidden="true">chevron_right</mat-icon>
+      </a>
+    </div>
+  </div>
+</div>
