@@ -19,6 +19,8 @@ public class DirectMessageResponse {
     private String senderUsername;
     private String senderAvatarUrl;            // signed URL, null without an avatar
     private Boolean senderPremium;
+    /** True for the AI assistant's replies (the UI renders them as Markdown). */
+    private Boolean senderBot;
     private Long receiverId;
     private String receiverUsername;
     private String content;

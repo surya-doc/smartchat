@@ -17,6 +17,7 @@ import { UserSummary } from '../../core/api/models';
 import { AuthService } from '../../core/auth/auth.service';
 import { RealtimeService } from '../../core/realtime/realtime.service';
 import { UserAvatar } from '../../shared/user-avatar';
+import { AssistantStore } from '../assistant/assistant-store';
 import { DmStore } from '../dm/dm-store';
 import { NewDmDialog } from '../dm/new-dm-dialog';
 import { NotificationBell } from '../notifications/notification-bell';
@@ -50,6 +51,7 @@ import { RoomStore } from '../rooms/room-store';
     RealtimeService,
     RoomStore,
     DmStore,
+    AssistantStore,
     PresenceStore,
     NotificationStore,
     ProfileStore,
@@ -65,6 +67,11 @@ export class Shell {
   protected readonly dialogs = inject(RoomDialogs);
   protected readonly realtime = inject(RealtimeService);
   protected readonly dms = inject(DmStore);
+  protected readonly assistant = inject(AssistantStore);
+  /** SmartBot is pinned above the list, so it's left out of it. */
+  protected readonly peopleConversations = computed(() =>
+    this.dms.conversations().filter((c) => !c.bot && !this.assistant.isBot(c.userId)),
+  );
   protected readonly presence = inject(PresenceStore);
   protected readonly profile = inject(ProfileStore);
   private readonly datePipe = inject(DatePipe);

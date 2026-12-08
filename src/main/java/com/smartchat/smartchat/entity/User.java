@@ -49,6 +49,11 @@ public class User {
     @Column(length = 160)
     private String bio;
 
+    /** The built-in AI assistant ("smartbot"). It can't sign in; its messages are written by the app. */
+    @Column(name = "is_bot", nullable = false)
+    @Builder.Default
+    private boolean bot = false;
+
     @CreationTimestamp
     private LocalDateTime createdAt;
 

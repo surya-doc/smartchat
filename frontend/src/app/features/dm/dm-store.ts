@@ -78,6 +78,8 @@ export class DmStore {
       const updated: Conversation = {
         userId: otherId,
         username: otherName,
+        avatarUrl: existing?.avatarUrl ?? (fromMe ? null : message.senderAvatarUrl),
+        bot: existing?.bot ?? (!fromMe && !!message.senderBot),
         lastMessageId: message.id,
         lastMessage: message.content,
         lastSentAt: message.sentAt,

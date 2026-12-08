@@ -43,3 +43,53 @@
   justify-content: center;
   padding: 4px 0 8px;
 }
+
+// ---------- SmartBot ----------
+
+.assistant-intro {
+  code {
+    padding: 0 4px;
+    border-radius: 4px;
+    background: var(--mat-sys-surface-container);
+  }
+
+  .suggestions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    max-width: 640px;
+    margin-top: 16px;
+  }
+}
+
+// An answer while it's being written; replaced by the real message when it's saved.
+.draft {
+  display: flex;
+  gap: 12px;
+  padding: 6px 20px;
+
+  .draft-body {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .draft-meta {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    font: var(--mat-sys-label-large);
+
+    .writing {
+      font: var(--mat-sys-label-small);
+      color: var(--mat-sys-on-surface-variant);
+    }
+  }
+
+  .draft-text {
+    display: block;
+    max-width: 72ch;
+    margin-top: 2px;
+    font: var(--mat-sys-body-large);
+  }
+}

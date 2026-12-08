@@ -250,6 +250,59 @@ Stripe-Signature: t=1,v1=forged
 ### 13v. Which sign-in options are on (googleClientId is null until GOOGLE_CLIENT_ID is set)
 GET {{baseUrl}}/api/auth/providers
 
+### 13w. Converter: Alice uploads a CSV to convert before sending
+# @name csvUpload
+POST {{baseUrl}}/api/files
+Authorization: Bearer {{aliceToken}}
+Content-Type: multipart/form-data; boundary=boundary
+
+--boundary
+Content-Disposition: form-data; name="file"; filename="team.csv"
+Content-Type: text/csv
+
+name,role
+Asha,Backend
+Ravi,Frontend
+--boundary--
+
+### 13x. What can it become? (here: JSON)
+GET {{baseUrl}}/api/files/{{csvUpload.response.body.$.id}}/conversions
+Authorization: Bearer {{aliceToken}}
+
+### 13y. Convert it: 202 with a PENDING job (images also take "maxDimension" and "quality": high|medium|low)
+# @name conversion
+POST {{baseUrl}}/api/files/{{csvUpload.response.body.$.id}}/conversions
+Authorization: Bearer {{aliceToken}}
+Content-Type: application/json
+
+{
+  "target": "json"
+}
+
+### 13z. The job: once status is DONE, result.id is the converted file to send as attachmentId
+GET {{baseUrl}}/api/conversions/{{conversion.response.body.$.id}}
+Authorization: Bearer {{aliceToken}}
+
+### 13aa. SmartBot: its user id, whether a model is connected, today's questions left
+# @name assistant
+GET {{baseUrl}}/api/assistant
+Authorization: Bearer {{aliceToken}}
+
+### 13ab. Ask SmartBot something: a normal DM to its user id. The answer arrives as a DM from it
+### (streamed live on /user/queue/assistant); read it with 13ac after a moment.
+POST {{baseUrl}}/api/dm
+Authorization: Bearer {{aliceToken}}
+Content-Type: application/json
+
+{
+  "receiverId": {{assistant.response.body.$.botUserId}},
+  "content": "Explain the transactional outbox pattern in two sentences."
+}
+
+### 13ac. The conversation with SmartBot
+GET {{baseUrl}}/api/dm/{{assistant.response.body.$.botUserId}}
+Authorization: Bearer {{aliceToken}}
+
 ### 14. Bob's unread notifications
 GET {{baseUrl}}/api/notifications/unread
 Authorization: Bearer {{bobToken}}

@@ -45,6 +45,10 @@ public class Payment {
     @Column(length = 1000)
     private String checkoutUrl;
 
+    /** The provider's id for the actual payment (Razorpay "pay_..."), once paid. */
+    @Column(length = 100)
+    private String providerPaymentId;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     @Builder.Default
@@ -65,6 +69,6 @@ public class Payment {
     }
 
     public enum Provider {
-        SIMULATED, STRIPE
+        SIMULATED, STRIPE, RAZORPAY
     }
 }

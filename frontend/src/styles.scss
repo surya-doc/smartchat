@@ -557,3 +557,99 @@ button.danger {
   text-align: center;
   color: var(--mat-sys-on-surface-variant);
 }
+
+// The composer's "Convert to" menus (rendered in an overlay, outside the component).
+.convert-menu {
+  .menu-title {
+    min-height: 32px;
+    font: var(--mat-sys-label-medium);
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  .choice-hint {
+    margin-left: 8px;
+    font: var(--mat-sys-body-small);
+    color: var(--mat-sys-on-surface-variant);
+  }
+}
+
+// "AI" next to SmartBot's name (message list, the answer being written, the sidebar).
+.ai-badge {
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--mat-sys-tertiary-container);
+  color: var(--mat-sys-on-tertiary-container);
+  font: var(--mat-sys-label-small);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+// Files sent in messages: images inline, anything else as a download card.
+.attachment-image {
+  display: inline-block;
+  margin-top: 4px;
+  border-radius: 12px;
+  overflow: hidden;
+  line-height: 0;
+  border: 1px solid var(--mat-sys-outline-variant);
+
+  img {
+    display: block;
+    max-width: min(320px, 100%);
+    max-height: 240px;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    background: var(--mat-sys-surface-container);
+  }
+}
+
+.attachment-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(360px, 100%);
+  margin-top: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 12px;
+  background: var(--mat-sys-surface-container-low);
+  color: inherit;
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--mat-sys-surface-container);
+  }
+
+  .file-type {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    font-size: 32px;
+    color: var(--mat-sys-primary);
+  }
+
+  .file-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .file-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: var(--mat-sys-label-large);
+  }
+
+  .file-size {
+    font: var(--mat-sys-body-small);
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  .download {
+    flex: none;
+    color: var(--mat-sys-on-surface-variant);
+  }
+}

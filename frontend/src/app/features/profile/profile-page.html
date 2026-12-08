@@ -16,12 +16,12 @@
             <mat-icon class="premium-badge" aria-label="Premium member">workspace_premium</mat-icon>
           }
         </h2>
-        <p class="muted">PNG, JPG or GIF, up to 5 MB. It's cropped to a square.</p>
+        <p class="muted">PNG, JPG, GIF or WebP, up to 5 MB. It's cropped to a square.</p>
         <div class="photo-actions">
           <input
             #photoInput
             type="file"
-            accept="image/png,image/jpeg,image/gif"
+            accept="image/png,image/jpeg,image/gif,image/webp"
             hidden
             (change)="onPhotoChosen($event)"
           />

@@ -18,6 +18,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByUsername(String username);
     Optional<User> findByGoogleSubject(String googleSubject);
 
+    /** The AI assistant's account (seeded by the migrations). */
+    Optional<User> findFirstByBotTrueOrderByIdAsc();
+
     /** Locks the user's row while a payment extends their Premium, so two payments can't overwrite each other. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT u FROM User u WHERE u.id = :id")

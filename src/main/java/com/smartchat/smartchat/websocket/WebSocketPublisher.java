@@ -29,6 +29,10 @@ public class WebSocketPublisher {
     public static final String QUEUE_NOTIFICATIONS = "/queue/notifications";
     public static final String QUEUE_ERRORS = "/queue/errors";
     public static final String QUEUE_UNREAD = "/queue/unread";
+    /** Status changes of the user's file conversions. */
+    public static final String QUEUE_CONVERSIONS = "/queue/conversions";
+    /** The assistant's reply while it is being written (the finished reply arrives as a normal DM). */
+    public static final String QUEUE_ASSISTANT = "/queue/assistant";
 
     private final StringRedisTemplate redisTemplate;
     private final JsonMapper jsonMapper;

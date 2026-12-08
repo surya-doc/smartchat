@@ -1,6 +1,7 @@
 package com.smartchat.smartchat;
 
 import com.jayway.jsonpath.JsonPath;
+import com.smartchat.smartchat.assistant.AssistantModel;
 import com.smartchat.smartchat.security.google.GoogleTokenVerifier;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -40,6 +41,10 @@ public abstract class IntegrationTestBase {
      */
     @MockitoBean
     protected GoogleTokenVerifier googleTokenVerifier;
+
+    /** No AI service is called from tests either: assistant tests decide what the model answers. */
+    @MockitoBean
+    protected AssistantModel assistantModel;
 
     protected TestUser registerUser() throws Exception {
         String username = "user_" + UUID.randomUUID().toString().substring(0, 8);

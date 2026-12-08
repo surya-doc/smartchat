@@ -137,6 +137,8 @@ export interface UserSummary {
   bio?: string | null;
   premium?: boolean;
   memberSince?: string | null;
+  /** True for SmartBot, the AI assistant. */
+  bot?: boolean;
 }
 
 /** The signed-in user's own profile (GET /api/users/me). */
@@ -168,6 +170,8 @@ export interface DirectMessage {
   senderUsername: string;
   senderAvatarUrl?: string | null;
   senderPremium?: boolean | null;
+  /** True for the AI assistant's replies (shown as Markdown). */
+  senderBot?: boolean | null;
   receiverId: number;
   receiverUsername: string;
   content: string;
@@ -199,6 +203,8 @@ export interface Conversation {
   lastSentAt: string;
   lastFromMe: boolean;
   unreadCount: number;
+  /** A conversation with SmartBot (shown pinned, not in the normal list). */
+  bot?: boolean;
 }
 
 // ---------- billing ----------
@@ -217,7 +223,7 @@ export interface Plan {
 
 /** GET /api/billing */
 export interface BillingOverview {
-  provider: 'SIMULATED' | 'STRIPE';
+  provider: 'SIMULATED' | 'STRIPE' | 'RAZORPAY';
   /** True when no real money can move. */
   testMode: boolean;
   premium: boolean;
@@ -227,7 +233,31 @@ export interface BillingOverview {
 
 export interface CheckoutResponse {
   paymentId: number;
-  checkoutUrl: string;
+  /** Stripe or the simulated checkout: the page to send the user to. Null with Razorpay. */
+  checkoutUrl: string | null;
+  /** Razorpay: open its checkout in the app with these options. */
+  razorpay?: RazorpayCheckoutOptions | null;
+}
+
+/** What Razorpay's checkout.js needs (the key id is public; the secret stays on the server). */
+export interface RazorpayCheckoutOptions {
+  keyId: string;
+  /** Razorpay's order, created on the server. */
+  orderId: string;
+  /** In paise. */
+  amount: number;
+  currency: string;
+  name: string;
+  description: string;
+  prefillName: string;
+  prefillEmail: string;
+}
+
+/** What Razorpay's checkout hands back after paying, sent to the server to verify. */
+export interface RazorpayVerifyRequest {
+  paymentId: number;
+  razorpayPaymentId: string;
+  razorpaySignature: string;
 }
 
 export interface Payment {
@@ -244,4 +274,66 @@ export interface Payment {
   paidAt: string | null;
   premiumFrom: string | null;
   premiumUntil: string | null;
+}
+
+// ---------- file conversion ----------
+
+/** One entry of an upload's "Convert to" menu. */
+export interface ConversionTarget {
+  /** Sent back as `target`, e.g. "jpg". */
+  format: string;
+  label: string;
+  /** Whether a maximum size can be chosen. */
+  resize: boolean;
+  /** Whether a JPEG quality can be chosen. */
+  quality: boolean;
+}
+
+export type ConversionQuality = 'high' | 'medium' | 'low';
+
+export interface StartConversion {
+  target: string;
+  maxDimension?: number | null;
+  quality?: ConversionQuality | null;
+}
+
+export type ConversionStatus = 'PENDING' | 'RUNNING' | 'DONE' | 'FAILED';
+
+/** A conversion job; also pushed to /user/queue/conversions whenever it changes. */
+export interface ConversionJob {
+  id: number;
+  sourceFileId: number;
+  target: string;
+  status: ConversionStatus;
+  /** The converted file (a new, unsent attachment) once DONE. */
+  result: Attachment | null;
+  /** Why it failed, once FAILED. */
+  error: string | null;
+  createdAt: string;
+  finishedAt: string | null;
+}
+
+// ---------- AI assistant ----------
+
+/** GET /api/assistant. To ask something, send a normal DM to `botUserId`. */
+export interface AssistantInfo {
+  botUserId: number;
+  botUsername: string;
+  botAvatarUrl?: string | null;
+  /** False when no AI model is set up (SmartBot then explains how to set one up). */
+  connected: boolean;
+  /** e.g. "llama3.2:3b (localhost)". */
+  model: string;
+  dailyLimit: number;
+  usedToday: number;
+  resetsAt: string;
+}
+
+/** /user/queue/assistant: the next bit of an answer being written, then `done`. */
+export interface AssistantStreamEvent {
+  /** The question being answered. */
+  requestMessageId: number;
+  botId: number;
+  text: string | null;
+  done: boolean;
 }

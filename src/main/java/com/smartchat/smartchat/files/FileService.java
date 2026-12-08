@@ -11,6 +11,7 @@ import com.smartchat.smartchat.exception.ForbiddenException;
 import com.smartchat.smartchat.exception.ResourceNotFoundException;
 import com.smartchat.smartchat.exception.UnsupportedFileTypeException;
 import com.smartchat.smartchat.files.FileTypeDetector.DetectedType;
+import com.smartchat.smartchat.files.conversion.ConvertedFile;
 import com.smartchat.smartchat.repository.DirectMessageRepository;
 import com.smartchat.smartchat.repository.MessageRepository;
 import com.smartchat.smartchat.repository.StoredFileRepository;
@@ -35,6 +36,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
@@ -100,6 +102,26 @@ public class FileService {
     public long uploadLimitBytes(User user) {
         AppProperties.Files files = properties.files();
         return (user.isPremium(now()) ? files.premiumMaxUploadSize() : files.freeMaxUploadSize()).toBytes();
+    }
+
+    /**
+     * Stores the output of a file conversion as a new, unsent attachment of {@code owner}. The
+     * bytes are checked like an upload: a converter bug must not be able to store, say, HTML
+     * labelled as a PNG.
+     */
+    @Transactional
+    public StoredFile storeConverted(User owner, String name, ConvertedFile converted) {
+        DetectedType type = FileTypeDetector.detect(
+                        Arrays.copyOf(converted.bytes(), Math.min(converted.bytes().length, FileTypeDetector.HEADER_SIZE)), name)
+                .filter(detected -> detected.contentType().equals(converted.contentType()))
+                .orElseThrow(() -> new IllegalStateException(
+                        "Converted file is not the " + converted.contentType() + " it claims to be"));
+        try (InputStream content = new ByteArrayInputStream(converted.bytes())) {
+            return store(owner, StoredFile.Purpose.ATTACHMENT, content, converted.bytes().length,
+                    cleanName(name, type), type.contentType(), type.extension(), converted.width(), converted.height());
+        } catch (IOException e) {
+            throw new UncheckedIOException("Could not store the converted file", e);
+        }
     }
 
     /** Stores an already processed avatar image. */

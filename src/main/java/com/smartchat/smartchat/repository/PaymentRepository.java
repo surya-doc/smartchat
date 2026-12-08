@@ -21,6 +21,11 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     @Query("SELECT p FROM Payment p WHERE p.checkoutSessionId = :sessionId")
     Optional<Payment> findForUpdateByCheckoutSessionId(@Param("sessionId") String sessionId);
 
+    /** Same lock, by our own payment id (Razorpay's checkout reports back with it). */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT p FROM Payment p WHERE p.id = :id")
+    Optional<Payment> findForUpdateById(@Param("id") Long id);
+
     List<Payment> findTop50ByUser_IdOrderByCreatedAtDescIdDesc(Long userId);
 
     /** A checkout the user started a moment ago and hasn't finished, to reuse on a double click. */

@@ -15,13 +15,16 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { Subscription } from 'rxjs';
+import { EMPTY, Observable, Subscription, switchMap } from 'rxjs';
+import { ConversionsApi } from '../core/api/conversions-api';
 import { FilesApi } from '../core/api/files-api';
-import { Attachment } from '../core/api/models';
+import { Attachment, ConversionJob, ConversionQuality, ConversionTarget } from '../core/api/models';
 import { problemMessage } from '../core/http/problem-detail';
-import { fileIcon, formatBytes } from '../core/ui/files';
+import { RealtimeService } from '../core/realtime/realtime.service';
+import { fileIcon, fileUrl, formatBytes } from '../core/ui/files';
 
 const MAX_MESSAGE_LENGTH = 4000; // MessageLimits.MAX_CONTENT_LENGTH on the backend
 const TYPING_RESEND_MS = 3000; // while the user keeps typing, say so again every 3 s
@@ -42,17 +45,59 @@ export interface ComposerMessage {
   attachmentId: number | null;
 }
 
-/** A file being uploaded (or uploaded) to attach to the next message. */
-interface PendingFile {
+/** One preset in a format's submenu, e.g. "Small file (up to 1280 px)". */
+export interface ConversionChoice {
+  label: string;
+  hint: string | null;
+  maxDimension: number | null;
+  quality: ConversionQuality | null;
+}
+
+/** Size and quality presets for a format; an empty list means it converts with one click. */
+export function conversionChoices(target: ConversionTarget): ConversionChoice[] {
+  if (target.quality) {
+    return [
+      { label: 'Best quality', hint: 'original size', maxDimension: null, quality: 'high' },
+      { label: 'Balanced', hint: 'up to 1920 px', maxDimension: 1920, quality: 'high' },
+      { label: 'Small file', hint: 'up to 1280 px', maxDimension: 1280, quality: 'medium' },
+      { label: 'Smallest', hint: 'up to 800 px', maxDimension: 800, quality: 'low' },
+    ];
+  }
+  if (target.resize) {
+    return [
+      { label: 'Original size', hint: null, maxDimension: null, quality: null },
+      { label: 'Large', hint: 'up to 2048 px', maxDimension: 2048, quality: null },
+      { label: 'Medium', hint: 'up to 1280 px', maxDimension: 1280, quality: null },
+      { label: 'Small', hint: 'up to 640 px', maxDimension: 640, quality: null },
+    ];
+  }
+  return [];
+}
+
+/** What the chip shows for one version of the file (the upload, or a conversion of it). */
+interface FileVersion {
   name: string;
   size: number;
   type: string;
-  /** Local preview for images, revoked when the file is removed or sent. */
+  /** For images: a local object URL for the upload, the signed URL for a converted file. */
   previewUrl: string | null;
+  attachment: Attachment | null;
+}
+
+/** A file being uploaded (or uploaded) to attach to the next message. */
+interface PendingFile extends FileVersion {
   /** 0-100 while uploading. */
   progress: number;
-  attachment: Attachment | null;
+  /** The upload failed: nothing can be sent. */
   error: string | null;
+  /** What the upload can be converted to (asked once it's uploaded). */
+  targets: ConversionTarget[];
+  /** The format being converted to, e.g. "JPEG image", while converting. */
+  converting: string | null;
+  /** The upload as it was before converting (so Undo can go back); null if not converted. */
+  original: FileVersion | null;
+  /** The last conversion failed; the current file can still be sent. */
+  conversionError: string | null;
 }
 
 /**
@@ -69,6 +114,7 @@ interface PendingFile {
     TextFieldModule,
     MatButtonModule,
     MatIconModule,
+    MatMenuModule,
     MatProgressBarModule,
     MatTooltipModule,
   ],
@@ -77,6 +123,11 @@ interface PendingFile {
 })
 export class Composer {
   private readonly files = inject(FilesApi);
+  private readonly conversions = inject(ConversionsApi);
+  /** Conversion results are pushed here; without a connection (e.g. in tests) they're polled. */
+  private readonly liveConversions: Observable<ConversionJob> =
+    inject(RealtimeService, { optional: true })?.watch<ConversionJob>('/user/queue/conversions') ??
+    EMPTY;
 
   readonly placeholder = input('Write a message');
   readonly sending = input(false);
@@ -96,13 +147,15 @@ export class Composer {
   protected readonly accepted = ACCEPTED_FILES;
   protected readonly fileIcon = fileIcon;
   protected readonly formatBytes = formatBytes;
+  protected readonly choicesFor = conversionChoices;
 
   protected readonly pending = signal<PendingFile | null>(null);
   protected readonly dragging = signal(false);
   private readonly text = signal('');
+  /** Uploading, or converting: either way the file isn't ready to send yet. */
   protected readonly uploading = computed(() => {
     const file = this.pending();
-    return !!file && !file.attachment && !file.error;
+    return !!file && ((!file.attachment && !file.error) || !!file.converting);
   });
   /** Text, or a finished upload, and nothing still uploading. */
   protected readonly canSend = computed(() => {
@@ -116,6 +169,7 @@ export class Composer {
   private readonly textarea = viewChild<ElementRef<HTMLTextAreaElement>>('box');
   private readonly fileInput = viewChild<ElementRef<HTMLInputElement>>('fileInput');
   private uploadSubscription?: Subscription;
+  private conversionSubscription?: Subscription;
   private typingSentAt = 0;
   private isTyping = false;
   private idleTimer?: ReturnType<typeof setTimeout>;
@@ -222,6 +276,10 @@ export class Composer {
       progress: 0,
       attachment: null,
       error: null,
+      targets: [],
+      converting: null,
+      original: null,
+      conversionError: null,
     };
     const limit = this.maxFileBytes();
     if (limit && file.size > limit) {
@@ -240,7 +298,18 @@ export class Composer {
           this.pending.update((current) => current && { ...current, progress });
         } else if (event.type === HttpEventType.Response && event.body) {
           const attachment = event.body;
-          this.pending.update((current) => current && { ...current, progress: 100, attachment });
+          // The server's detected type and size are the truth (the browser may not know the type).
+          this.pending.update(
+            (current) =>
+              current && {
+                ...current,
+                progress: 100,
+                attachment,
+                type: attachment.contentType,
+                size: attachment.size,
+              },
+          );
+          this.loadTargets(attachment.id);
         }
       },
       error: (error: unknown) => {
@@ -257,11 +326,100 @@ export class Composer {
 
   private clearFile(): void {
     this.uploadSubscription?.unsubscribe();
-    const previewUrl = this.pending()?.previewUrl;
-    if (previewUrl) {
-      URL.revokeObjectURL(previewUrl);
+    this.conversionSubscription?.unsubscribe();
+    const file = this.pending();
+    for (const url of [file?.previewUrl, file?.original?.previewUrl]) {
+      if (url?.startsWith('blob:')) {
+        URL.revokeObjectURL(url);
+      }
     }
     this.pending.set(null);
+  }
+
+  // ---------- converting ----------
+
+  private loadTargets(fileId: number): void {
+    this.conversions.targets(fileId).subscribe({
+      next: (targets) => {
+        this.pending.update((current) =>
+          current?.attachment?.id === fileId ? { ...current, targets } : current,
+        );
+      },
+      error: () => undefined, // no Convert button, nothing else lost
+    });
+  }
+
+  /**
+   * Converts the uploaded file (always the original upload, so converting twice doesn't lose
+   * quality) and, when done, attaches the result instead. The original stays for Undo.
+   */
+  protected convert(target: ConversionTarget, choice: ConversionChoice | null): void {
+    const file = this.pending();
+    const source = file?.original?.attachment ?? file?.attachment;
+    if (!file || !source || file.converting) {
+      return;
+    }
+    this.pending.set({ ...file, converting: target.label, conversionError: null });
+
+    this.conversionSubscription?.unsubscribe();
+    this.conversionSubscription = this.conversions
+      .start(source.id, {
+        target: target.format,
+        maxDimension: choice?.maxDimension ?? null,
+        quality: choice?.quality ?? null,
+      })
+      .pipe(switchMap((job) => this.conversions.follow(job, this.liveConversions)))
+      .subscribe({
+        next: (job) => {
+          if (job.status === 'DONE' && job.result) {
+            this.useConverted(job.result);
+          } else {
+            this.conversionFailed(job.error ?? "This file couldn't be converted.");
+          }
+        },
+        error: (error: unknown) => this.conversionFailed(problemMessage(error)),
+      });
+  }
+
+  /** Puts the original upload back. */
+  protected undoConversion(): void {
+    const file = this.pending();
+    if (!file?.original || file.converting) {
+      return;
+    }
+    this.pending.set({ ...file, ...file.original, original: null, conversionError: null });
+  }
+
+  private useConverted(result: Attachment): void {
+    this.pending.update((current) => {
+      if (!current) {
+        return current;
+      }
+      const original: FileVersion = current.original ?? {
+        name: current.name,
+        size: current.size,
+        type: current.type,
+        previewUrl: current.previewUrl,
+        attachment: current.attachment,
+      };
+      return {
+        ...current,
+        name: result.name,
+        size: result.size,
+        type: result.contentType,
+        previewUrl: result.image ? fileUrl(result.url) : null,
+        attachment: result,
+        original,
+        converting: null,
+        conversionError: null,
+      };
+    });
+  }
+
+  private conversionFailed(message: string): void {
+    this.pending.update(
+      (current) => current && { ...current, converting: null, conversionError: message },
+    );
   }
 
   // ---------- typing ----------

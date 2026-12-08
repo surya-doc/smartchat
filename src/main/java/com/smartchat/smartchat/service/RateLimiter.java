@@ -39,16 +39,25 @@ public class RateLimiter {
     /** Room messages and DMs share one budget per user. */
     public void checkMessageRate(String email) {
         AppProperties.RateLimit limit = appProperties.rateLimit();
-        long now = System.currentTimeMillis();
-        long window = now / limit.windowMs();
-        String key = "smartchat:ratelimit:messages:" + email + ":" + window;
+        check("messages", email, limit.maxMessages(), limit.windowMs(),
+                "You're sending messages too fast. Please wait a moment.");
+    }
 
-        Long count = redis.execute(INCREMENT_WITH_EXPIRY, List.of(key), String.valueOf(limit.windowMs()));
-        if (count != null && count > limit.maxMessages()) {
-            long msLeftInWindow = (window + 1) * limit.windowMs() - now;
-            throw new TooManyRequestsException(
-                    "You're sending messages too fast. Please wait a moment.",
-                    Math.max(1, (msLeftInWindow + 999) / 1000));
+    /** File conversions decode images and render PDFs, so they get their own, smaller budget. */
+    public void checkConversionRate(String email) {
+        check("conversions", email, appProperties.conversion().maxPerMinute(), 60_000,
+                "You're converting files too fast. Please wait a moment.");
+    }
+
+    private void check(String kind, String email, int max, long windowMs, String message) {
+        long now = System.currentTimeMillis();
+        long window = now / windowMs;
+        String key = "smartchat:ratelimit:" + kind + ":" + email + ":" + window;
+
+        Long count = redis.execute(INCREMENT_WITH_EXPIRY, List.of(key), String.valueOf(windowMs));
+        if (count != null && count > max) {
+            long msLeftInWindow = (window + 1) * windowMs - now;
+            throw new TooManyRequestsException(message, Math.max(1, (msLeftInWindow + 999) / 1000));
         }
     }
 }

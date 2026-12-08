@@ -52,6 +52,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/files/*").permitAll()
                         // Called by the payment provider, authenticated by the webhook signature instead.
                         .requestMatchers(HttpMethod.POST, "/api/billing/webhook").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/billing/razorpay/webhook").permitAll()
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated())
                 // Missing or invalid token -> 401 instead of Spring's default 403.

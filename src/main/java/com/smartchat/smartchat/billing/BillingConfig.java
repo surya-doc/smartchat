@@ -7,7 +7,10 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.nio.charset.StandardCharsets;
 
-/** Picks the payment provider: Stripe when a secret key is configured, otherwise the simulated checkout. */
+/**
+ * Picks the payment provider: Razorpay when its keys are set, else Stripe when its secret key is set,
+ * else the built-in simulated checkout.
+ */
 @Configuration(proxyBeanMethods = false)
 public class BillingConfig {
 
@@ -16,6 +19,10 @@ public class BillingConfig {
         AppProperties.Billing billing = properties.billing();
         if (billing.webhookSecret() == null || billing.webhookSecret().getBytes(StandardCharsets.UTF_8).length < 16) {
             throw new IllegalStateException("app.billing.webhook-secret must be set (at least 16 bytes)");
+        }
+        AppProperties.Billing.Razorpay razorpay = billing.razorpay();
+        if (razorpay != null && razorpay.enabled()) {
+            return new RazorpayPaymentGateway(new RazorpayClient(razorpay, jsonMapper), razorpay.testMode());
         }
         AppProperties.Billing.Stripe stripe = billing.stripe();
         return stripe != null && stripe.enabled()

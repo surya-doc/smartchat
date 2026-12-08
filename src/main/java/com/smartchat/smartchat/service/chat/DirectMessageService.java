@@ -9,6 +9,7 @@ import com.smartchat.smartchat.entity.DirectMessageReaction;
 import com.smartchat.smartchat.entity.Notification;
 import com.smartchat.smartchat.entity.StoredFile;
 import com.smartchat.smartchat.entity.User;
+import com.smartchat.smartchat.event.DirectMessageSentEvent;
 import com.smartchat.smartchat.event.UserQueueEvent;
 import com.smartchat.smartchat.exception.BadRequestException;
 import com.smartchat.smartchat.exception.ForbiddenException;
@@ -92,14 +93,35 @@ public class DirectMessageService {
         }
 
         DirectMessage saved = directMessageRepository.save(builder.build());
+        // e.g. the assistant checks the user's daily limit and queues its answer; throwing cancels the send
+        eventPublisher.publishEvent(new DirectMessageSentEvent(saved));
 
         DirectMessageResponse response = toResponse(saved, Map.of()); // a new message has no reactions yet
         eventPublisher.publishEvent(new UserQueueEvent(receiver.getEmail(), WebSocketPublisher.QUEUE_DM, response));
         eventPublisher.publishEvent(new UserQueueEvent(sender.getEmail(), WebSocketPublisher.QUEUE_DM, response));
 
-        notificationService.notify(receiver, Notification.NotificationType.DIRECT_MESSAGE,
-                sender.getUsername() + (attachment == null ? " sent you a message." : " sent you a file."), sender.getId());
+        if (!receiver.isBot()) {
+            notificationService.notify(receiver, Notification.NotificationType.DIRECT_MESSAGE,
+                    sender.getUsername() + (attachment == null ? " sent you a message." : " sent you a file."), sender.getId());
+        }
         return response;
+    }
+
+    /**
+     * Saves a message written by the AI assistant and delivers it like any other DM. No rate limit,
+     * attachment or content checks: the text comes from the app, not from a user's request.
+     */
+    public DirectMessage saveAssistantReply(User bot, User recipient, String content) {
+        DirectMessage saved = directMessageRepository.save(DirectMessage.builder()
+                .sender(bot)
+                .receiver(recipient)
+                .content(content)
+                .build());
+        DirectMessageResponse response = toResponse(saved, Map.of());
+        eventPublisher.publishEvent(new UserQueueEvent(recipient.getEmail(), WebSocketPublisher.QUEUE_DM, response));
+        notificationService.notify(recipient, Notification.NotificationType.DIRECT_MESSAGE,
+                bot.getUsername() + " replied.", bot.getId());
+        return saved;
     }
 
     /**
@@ -141,7 +163,7 @@ public class DirectMessageService {
                     User other = fromMe ? latest.getReceiver() : latest.getSender();
                     return new ConversationResponse(other.getId(), other.getUsername(), userService.avatarUrl(other),
                             latest.getId(), MessageService.previewOf(latest.getContent(), latest.getAttachment()),
-                            latest.getSentAt(), fromMe, unread.getOrDefault(other.getId(), 0L));
+                            latest.getSentAt(), fromMe, unread.getOrDefault(other.getId(), 0L), other.isBot());
                 })
                 .toList();
     }
@@ -292,6 +314,7 @@ public class DirectMessageService {
                 .senderUsername(dm.getSender().getUsername())
                 .senderAvatarUrl(userService.avatarUrl(dm.getSender()))
                 .senderPremium(userService.isPremium(dm.getSender()))
+                .senderBot(dm.getSender().isBot())
                 .receiverId(dm.getReceiver().getId())
                 .receiverUsername(dm.getReceiver().getUsername())
                 .content(dm.getContent())
