@@ -50,6 +50,129 @@
   }
 }
 
+// Under the header: the conversation, and on wide screens the details panel beside it.
+.chat-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.chat-main {
+  // Messages and the message box share a centred column, so they don't stretch across big screens.
+  --chat-column: 880px;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+
+  .messages > *,
+  app-typing-indicator {
+    box-sizing: border-box;
+    max-width: var(--chat-column);
+    margin-inline: auto;
+    width: 100%;
+  }
+
+  // Keep the message box clear of the SmartBot button (shown from tablet width up)…
+  @media (min-width: 769px) {
+    --launcher-space: 92px;
+  }
+}
+
+.chat-header .details-toggle {
+  display: none;
+}
+
+// …which sits over the details panel instead, when that's open.
+@media (min-width: 1200px) {
+  .chat-body.with-details .chat-main {
+    --launcher-space: 0px;
+  }
+
+  .chat-header .details-toggle {
+    display: inline-flex;
+  }
+}
+
+// The top of the details panel (projected into app-chat-details by each page).
+.details-about {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 10px 0 0;
+    font: var(--mat-sys-title-large);
+    font-weight: 750;
+    letter-spacing: -0.015em;
+    overflow-wrap: anywhere;
+  }
+
+  .about-sub,
+  .about-text {
+    margin: 0;
+    font: var(--mat-sys-body-small);
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  .about-text {
+    margin-top: 6px;
+    font: var(--mat-sys-body-medium);
+    color: var(--mat-sys-on-surface);
+  }
+
+  .room-tile.xl {
+    width: 56px;
+    height: 56px;
+    border-radius: 18px;
+
+    mat-icon {
+      width: 28px;
+      height: 28px;
+      font-size: 28px;
+    }
+  }
+
+  .about-avatar .avatar {
+    width: 64px;
+    height: 64px;
+    font-size: 22px;
+  }
+
+  .about-bot {
+    width: 56px;
+    height: 56px;
+    box-shadow: var(--sc-glow);
+  }
+
+  code {
+    padding: 0 4px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--sc-violet) 12%, transparent);
+  }
+
+  // SmartBot's questions used today.
+  .quota {
+    width: 100%;
+    height: 6px;
+    margin-top: 6px;
+    border-radius: 3px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--sc-violet) 14%, transparent);
+
+    span {
+      display: block;
+      height: 100%;
+      border-radius: inherit;
+      background: var(--sc-voice);
+    }
+  }
+}
+
 // "Today" / "Yesterday" between messages.
 .day-divider {
   display: flex;

@@ -1,6 +1,10 @@
 :host {
+  // Lines up with the centred message column (--chat-column) on wide screens, keeps clear of the
+  // SmartBot button (--launcher-space), and uses tighter gaps inside the floating chat.
+  --gap: var(--composer-gap, 20px);
+  --side: calc(max(0px, (100% - var(--chat-column, 100%)) / 2) + var(--gap));
   display: block;
-  margin: 0 20px 20px;
+  margin: 0 max(var(--side), var(--launcher-space, 0px)) var(--gap) var(--side);
 }
 
 .reply-bar {

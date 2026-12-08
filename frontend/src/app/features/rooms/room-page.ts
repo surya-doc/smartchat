@@ -42,7 +42,9 @@ import { AuthService } from '../../core/auth/auth.service';
 import { problemMessage } from '../../core/http/problem-detail';
 import { RealtimeService } from '../../core/realtime/realtime.service';
 import { avatarHue } from '../../core/ui/avatar';
+import { ChatLayout } from '../../core/ui/chat-layout';
 import { Notifier } from '../../core/ui/notifier';
+import { ChatDetails } from '../../shared/chat-details';
 import { Composer, ComposerMessage, ReplyTarget } from '../../shared/composer';
 import { confirm } from '../../shared/confirm-dialog';
 import { TypingIndicator } from '../../shared/typing-indicator';
@@ -91,6 +93,7 @@ type RoomEvent =
     MatIconModule,
     MatProgressSpinnerModule,
     MatTooltipModule,
+    ChatDetails,
     Composer,
     MessageItemComponent,
     TypingIndicator,
@@ -116,6 +119,7 @@ export class RoomPage {
   protected readonly presence = inject(PresenceStore);
   /** The room's colour, the same as in the sidebar. */
   protected readonly hue = avatarHue;
+  protected readonly layout = inject(ChatLayout);
 
   /** The :roomId route param, bound by withComponentInputBinding(). */
   readonly roomId = input.required<string>();
@@ -130,7 +134,7 @@ export class RoomPage {
 
   /** Set when the room loads; the page shows it once the history has arrived too. */
   private pendingRoom: Room | null = null;
-  private readonly messages = signal<ChatMessage[]>([]);
+  protected readonly messages = signal<ChatMessage[]>([]);
   protected readonly items = computed(() => toMessageItems(this.messages()));
   protected readonly hasOlder = signal(false);
   protected readonly loadingOlder = signal(false);

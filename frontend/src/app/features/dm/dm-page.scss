@@ -6,6 +6,33 @@
   height: 100%;
 }
 
+// Inside the floating SmartBot chat: tighter spacing, smaller intro.
+:host(.embedded) {
+  --composer-gap: 12px;
+  --message-inset: 12px;
+
+  .chat-main {
+    --launcher-space: 0px;
+  }
+
+  .assistant-intro {
+    padding: 24px 16px;
+
+    h2 {
+      font: var(--mat-sys-title-large);
+      font-weight: 700;
+    }
+
+    .suggestions button {
+      height: auto;
+      min-height: 36px;
+      padding-block: 6px;
+      white-space: normal;
+      text-align: left;
+    }
+  }
+}
+
 .dm-header .dm-title {
   min-width: 0;
 }
@@ -48,8 +75,8 @@
 // An answer while it's being written; replaced by the real message when it's saved.
 .draft {
   display: flex;
-  gap: 12px;
-  padding: 6px 20px;
+  gap: 10px;
+  padding: 6px var(--message-inset, 20px);
 
   .draft-body {
     flex: 1;

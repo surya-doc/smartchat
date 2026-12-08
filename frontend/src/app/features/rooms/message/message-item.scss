@@ -7,7 +7,7 @@
   display: grid;
   grid-template-columns: 40px minmax(0, 1fr);
   column-gap: 10px;
-  padding: 8px 20px 1px;
+  padding: 8px var(--message-inset, 20px) 1px;
   outline: none;
 
   &.grouped {
@@ -52,7 +52,6 @@
   display: flex;
   align-items: baseline;
   gap: 8px;
-  padding-left: 4px;
 
   .sender {
     color: light-dark(hsl(var(--hue, 260) 65% 38%), hsl(var(--hue, 260) 90% 78%));

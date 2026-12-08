@@ -72,21 +72,25 @@
       @if (assistant.info(); as bot) {
         <section class="panel bot-panel" aria-labelledby="home-bot">
           <header class="bot-head">
-            <app-avatar [name]="bot.botUsername" [url]="bot.botAvatarUrl" [bot]="true" />
-            <div>
+            <app-bot-face />
+            <div class="bot-title">
               <h2 id="home-bot">SmartBot <span class="ai-badge">AI</span></h2>
               <p class="row-sub">{{ botStatus() }}</p>
             </div>
+            <a
+              matIconButton
+              [routerLink]="['/dm', bot.botUserId]"
+              matTooltip="Open as a full chat"
+              aria-label="Open SmartBot as a full chat"
+            >
+              <mat-icon>open_in_full</mat-icon>
+            </a>
           </header>
           <div class="ideas">
             @for (idea of ideas; track idea) {
-              <a
-                class="idea"
-                [routerLink]="['/dm', bot.botUserId]"
-                [queryParams]="{ prompt: idea }"
-              >
+              <button type="button" class="idea" (click)="widget.open(idea)">
                 <mat-icon aria-hidden="true">auto_awesome</mat-icon>{{ idea }}
-              </a>
+              </button>
             }
           </div>
         </section>

@@ -158,7 +158,6 @@ h2 {
   margin: 0;
   font: var(--mat-sys-title-large);
   font-weight: 700;
-  letter-spacing: -0.01em;
 }
 
 .row {
@@ -215,7 +214,6 @@ h2 {
 }
 
 .panel-empty {
-  max-width: 50ch;
   margin: 4px 12px 10px;
   color: var(--mat-sys-on-surface-variant);
 }
@@ -241,6 +239,11 @@ h2 {
   gap: 12px;
 }
 
+.bot-title {
+  flex: 1;
+  min-width: 0;
+}
+
 .ideas {
   display: flex;
   flex-direction: column;
@@ -253,7 +256,10 @@ h2 {
   align-items: center;
   gap: 10px;
   padding: 10px 14px;
+  border: 0;
   border-radius: 14px;
+  text-align: left;
+  cursor: pointer;
   background: color-mix(in srgb, var(--sc-violet) 9%, transparent);
   color: inherit;
   font: var(--mat-sys-body-medium);

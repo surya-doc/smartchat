@@ -34,7 +34,8 @@ describe('NotificationStore', () => {
     };
     const rooms = { load: vi.fn() };
     const notifier = { info: vi.fn() };
-    const dms = { activeUserId: signal<number | null>(null) };
+    const open = signal<number | null>(null);
+    const dms = { open, isOpen: (id: number | null) => id !== null && open() === id };
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -81,7 +82,7 @@ describe('NotificationStore', () => {
 
   it('stays quiet about a DM from the person whose conversation is open', () => {
     const { store, realtime, notifier, api, dms } = setup();
-    dms.activeUserId.set(7);
+    dms.open.set(7);
     realtime.push('/user/queue/notifications', notification(5, 'DIRECT_MESSAGE'));
     expect(notifier.info).not.toHaveBeenCalled();
     expect(api.markRead).toHaveBeenCalledWith(5);

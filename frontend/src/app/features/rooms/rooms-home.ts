@@ -4,13 +4,16 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router, RouterLink } from '@angular/router';
 import { Conversation } from '../../core/api/models';
 import { AuthService } from '../../core/auth/auth.service';
 import { avatarHue } from '../../core/ui/avatar';
 import { timeAgo } from '../../core/ui/time';
+import { BotFace } from '../../shared/bot-face';
 import { UserAvatar } from '../../shared/user-avatar';
 import { AssistantStore } from '../assistant/assistant-store';
+import { AssistantWidget } from '../assistant/assistant-widget';
 import { DmStore } from '../dm/dm-store';
 import { startDirectMessage } from '../dm/new-dm-dialog';
 import { PresenceStore } from '../presence/presence-store';
@@ -23,11 +26,13 @@ import { RoomStore } from './room-store';
   selector: 'app-rooms-home',
   host: { class: 'page' },
   imports: [
+    BotFace,
     DatePipe,
     RouterLink,
     MatButtonModule,
     MatIconModule,
     MatProgressSpinnerModule,
+    MatTooltipModule,
     UserAvatar,
   ],
   templateUrl: './rooms-home.html',
@@ -38,6 +43,8 @@ export class RoomsHome {
   protected readonly dialogs = inject(RoomDialogs);
   protected readonly dms = inject(DmStore);
   protected readonly assistant = inject(AssistantStore);
+  /** The ideas open the floating SmartBot chat with the question typed in. */
+  protected readonly widget = inject(AssistantWidget);
   protected readonly presence = inject(PresenceStore);
   protected readonly profile = inject(ProfileStore);
   private readonly auth = inject(AuthService);
@@ -48,7 +55,7 @@ export class RoomsHome {
   protected readonly hue = avatarHue;
   protected readonly timeAgo = timeAgo;
 
-  /** Questions that open SmartBot with the text already in the box. */
+  /** Clicking one opens the floating SmartBot chat with the question already in the box. */
   protected readonly ideas = [
     'Summarize a PDF for me',
     'Help me reply politely to a message',

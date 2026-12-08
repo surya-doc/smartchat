@@ -84,33 +84,6 @@
         </button>
       </div>
       <mat-nav-list class="room-list" aria-label="Direct messages">
-        @if (assistant.info(); as bot) {
-          <a
-            mat-list-item
-            class="assistant-link"
-            [routerLink]="['/dm', bot.botUserId]"
-            routerLinkActive="current"
-            #botLink="routerLinkActive"
-            [attr.aria-current]="botLink.isActive ? 'page' : null"
-          >
-            <span matListItemIcon class="avatar-wrap" aria-hidden="true">
-              <app-avatar [name]="bot.botUsername" [url]="bot.botAvatarUrl" [bot]="true" />
-            </span>
-            <span matListItemTitle [class.has-unread]="dms.unreadFor(bot.botUserId) > 0"
-              >SmartBot <span class="ai-badge">AI</span></span
-            >
-            <span matListItemLine class="preview">{{
-              botConversation()?.lastMessage || 'Ask me anything'
-            }}</span>
-            @if (dms.unreadFor(bot.botUserId); as count) {
-              <span matListItemMeta>
-                <span class="unread-badge" [attr.aria-label]="count + ' unread messages'">{{
-                  count > 99 ? '99+' : count
-                }}</span>
-              </span>
-            }
-          </a>
-        }
         @for (conversation of peopleConversations(); track conversation.userId) {
           <a
             mat-list-item
@@ -138,9 +111,7 @@
             }
           </a>
         } @empty {
-          @if (!assistant.info()) {
-            <p class="empty-rooms">No conversations yet.</p>
-          }
+          <p class="empty-rooms">No conversations yet.</p>
         }
       </mat-nav-list>
     </div>
@@ -209,6 +180,16 @@
           <mat-icon>menu</mat-icon>
         </button>
         <span class="mobile-title brand-name">SmartChat</span>
+        @if (assistant.info()) {
+          <button
+            matIconButton
+            class="bot-button"
+            (click)="assistantWidget.open()"
+            aria-label="Ask SmartBot"
+          >
+            <app-bot-face />
+          </button>
+        }
         <app-notification-bell />
       </mat-toolbar>
     }
@@ -220,3 +201,5 @@
     <router-outlet />
   </mat-sidenav-content>
 </mat-sidenav-container>
+
+<app-assistant-launcher />

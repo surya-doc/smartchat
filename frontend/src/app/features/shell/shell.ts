@@ -20,7 +20,10 @@ import { avatarHue } from '../../core/ui/avatar';
 import { THEME_OPTIONS, ThemeService } from '../../core/ui/theme';
 import { ThemeToggle } from '../../shared/theme-toggle';
 import { UserAvatar } from '../../shared/user-avatar';
+import { BotFace } from '../../shared/bot-face';
+import { AssistantLauncher } from '../assistant/assistant-launcher';
 import { AssistantStore } from '../assistant/assistant-store';
+import { AssistantWidget } from '../assistant/assistant-widget';
 import { DmStore } from '../dm/dm-store';
 import { startDirectMessage } from '../dm/new-dm-dialog';
 import { NotificationBell } from '../notifications/notification-bell';
@@ -34,6 +37,8 @@ import { RoomStore } from '../rooms/room-store';
 @Component({
   selector: 'app-shell',
   imports: [
+    AssistantLauncher,
+    BotFace,
     NotificationBell,
     ThemeToggle,
     UserAvatar,
@@ -56,6 +61,7 @@ import { RoomStore } from '../rooms/room-store';
     RoomStore,
     DmStore,
     AssistantStore,
+    AssistantWidget,
     PresenceStore,
     NotificationStore,
     ProfileStore,
@@ -76,9 +82,7 @@ export class Shell {
   protected readonly peopleConversations = computed(() =>
     this.dms.conversations().filter((c) => !c.bot && !this.assistant.isBot(c.userId)),
   );
-  protected readonly botConversation = computed(() =>
-    this.dms.conversations().find((c) => c.bot || this.assistant.isBot(c.userId)),
-  );
+  protected readonly assistantWidget = inject(AssistantWidget);
   protected readonly theme = inject(ThemeService);
   protected readonly themeOptions = THEME_OPTIONS;
   /** Each room keeps the same colour everywhere, like the avatars. */
