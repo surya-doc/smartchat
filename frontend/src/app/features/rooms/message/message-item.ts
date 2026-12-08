@@ -18,7 +18,9 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ChatMessage } from '../../../core/api/models';
+import { avatarHue } from '../../../core/ui/avatar';
 import { fileIcon, fileUrl, formatBytes } from '../../../core/ui/files';
+import { MarkdownView } from '../../../shared/markdown';
 import { UserAvatar } from '../../../shared/user-avatar';
 import { MessageItem as Item } from '../message-list';
 
@@ -41,6 +43,7 @@ const MAX_MESSAGE_LENGTH = 4000;
     MatIconModule,
     MatMenuModule,
     MatTooltipModule,
+    MarkdownView,
     UserAvatar,
   ],
   templateUrl: './message-item.html',
@@ -63,6 +66,11 @@ export class MessageItemComponent {
 
   protected readonly message = computed(() => this.item().message);
   protected readonly mine = computed(() => this.message().senderUsername === this.me());
+  /** The sender's name in their avatar colour. */
+  protected readonly senderHue = computed(() => avatarHue(this.message().senderUsername));
+  /** SmartBot's answers are Markdown and get an "AI" badge. */
+  protected readonly isBot = computed(() => this.message().senderType === 'BOT');
+  protected readonly copied = signal(false);
   protected readonly editing = signal(false);
   protected readonly editDraft = new FormControl('', {
     nonNullable: true,
@@ -95,6 +103,14 @@ export class MessageItemComponent {
     if (senderId) {
       this.viewProfile.emit(senderId);
     }
+  }
+
+  /** Copies an answer's text (the Markdown source, which pastes well anywhere). */
+  protected copy(): void {
+    void navigator.clipboard?.writeText(this.message().content).then(() => {
+      this.copied.set(true);
+      setTimeout(() => this.copied.set(false), 2000);
+    });
   }
 
   protected startEdit(): void {

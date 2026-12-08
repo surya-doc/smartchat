@@ -49,10 +49,10 @@
   }
   @case ('ready') {
     @if (room(); as room) {
-      <header class="room-header">
-        <mat-icon class="room-type" aria-hidden="true">{{
-          room.type === 'PRIVATE' ? 'lock' : 'tag'
-        }}</mat-icon>
+      <header class="room-header chat-header">
+        <span class="room-tile large" [style.--hue]="hue(room.name)" aria-hidden="true">
+          <mat-icon>{{ room.type === 'PRIVATE' ? 'lock' : 'tag' }}</mat-icon>
+        </span>
         <div class="room-title">
           <h1>{{ room.name }}</h1>
           @if (room.description) {
@@ -93,58 +93,98 @@
               <mat-icon>link</mat-icon> Invite
             </button>
           }
+          <button
+            matIconButton
+            class="details-toggle"
+            (click)="layout.toggleDetails()"
+            [attr.aria-pressed]="layout.detailsOpen()"
+            [matTooltip]="layout.detailsOpen() ? 'Hide details' : 'Show details'"
+            aria-label="Details"
+          >
+            <mat-icon>{{
+              layout.detailsOpen() ? 'right_panel_close' : 'right_panel_open'
+            }}</mat-icon>
+          </button>
         </div>
       </header>
 
-      <div class="messages" #scroller (scroll)="onScroll(scroller)" role="log" aria-live="polite">
-        @if (hasOlder()) {
-          <div class="older">
-            <button matButton (click)="loadOlder()" [disabled]="loadingOlder()">
-              @if (loadingOlder()) {
-                <mat-spinner diameter="18" aria-label="Loading older messages" />
-              } @else {
-                <ng-container><mat-icon>history</mat-icon> Load older messages</ng-container>
+      <div class="chat-body" [class.with-details]="layout.detailsOpen()">
+        <div class="chat-main">
+          <div
+            class="messages"
+            #scroller
+            (scroll)="onScroll(scroller)"
+            role="log"
+            aria-live="polite"
+          >
+            @if (hasOlder()) {
+              <div class="older">
+                <button matButton (click)="loadOlder()" [disabled]="loadingOlder()">
+                  @if (loadingOlder()) {
+                    <mat-spinner diameter="18" aria-label="Loading older messages" />
+                  } @else {
+                    <ng-container><mat-icon>history</mat-icon> Load older messages</ng-container>
+                  }
+                </button>
+              </div>
+            }
+            @for (item of items(); track item.message.id) {
+              @if (item.dayLabel) {
+                <div class="day-divider">
+                  <span>{{ item.dayLabel }}</span>
+                </div>
               }
-            </button>
+              <app-message-item
+                [item]="item"
+                [me]="me()"
+                [canModerate]="isAdmin()"
+                [online]="presence.isOnline(item.message.senderUsername)"
+                (reply)="startReply($event)"
+                (react)="react($event)"
+                (edit)="edit($event)"
+                (remove)="remove($event)"
+                (viewProfile)="showProfile($event)"
+              />
+            } @empty {
+              <section class="empty-state small">
+                <span class="empty-icon" aria-hidden="true"><mat-icon>waving_hand</mat-icon></span>
+                <h2>No messages yet</h2>
+                <p>Say hello and get the conversation going.</p>
+              </section>
+            }
           </div>
-        }
-        @for (item of items(); track item.message.id) {
-          @if (item.dayLabel) {
-            <div class="day-divider">
-              <span>{{ item.dayLabel }}</span>
-            </div>
-          }
-          <app-message-item
-            [item]="item"
-            [me]="me()"
-            [canModerate]="isAdmin()"
-            [online]="presence.isOnline(item.message.senderUsername)"
-            (reply)="startReply($event)"
-            (react)="react($event)"
-            (edit)="edit($event)"
-            (remove)="remove($event)"
-            (viewProfile)="showProfile($event)"
+
+          <app-typing-indicator [text]="typingText()" />
+
+          <app-composer
+            [placeholder]="'Message ' + room.name"
+            [sending]="sending()"
+            [replyTo]="replyTarget()"
+            [maxFileBytes]="profile.me()?.uploadLimitBytes ?? null"
+            (send)="send($event)"
+            (typing)="onTyping($event)"
+            (cancelReply)="replyTo.set(null)"
           />
-        } @empty {
-          <section class="empty-state small">
-            <span class="empty-icon" aria-hidden="true"><mat-icon>waving_hand</mat-icon></span>
-            <h2>No messages yet</h2>
-            <p>Say hello and get the conversation going.</p>
-          </section>
+        </div>
+
+        @if (layout.detailsOpen()) {
+          <app-chat-details [messages]="messages()" [me]="me()" (viewProfile)="showProfile($event)">
+            <div class="details-about">
+              <span class="room-tile xl" [style.--hue]="hue(room.name)" aria-hidden="true">
+                <mat-icon>{{ room.type === 'PRIVATE' ? 'lock' : 'tag' }}</mat-icon>
+              </span>
+              <h2>{{ room.name }}</h2>
+              <p class="about-sub">
+                {{ room.type === 'PRIVATE' ? 'Private room' : 'Public room' }}, created by
+                {{ room.createdBy }}
+              </p>
+              @if (room.description) {
+                <p class="about-text">{{ room.description }}</p>
+              }
+            </div>
+          </app-chat-details>
         }
       </div>
-
-      <app-typing-indicator [text]="typingText()" />
-
-      <app-composer
-        [placeholder]="'Message ' + room.name"
-        [sending]="sending()"
-        [replyTo]="replyTarget()"
-        [maxFileBytes]="profile.me()?.uploadLimitBytes ?? null"
-        (send)="send($event)"
-        (typing)="onTyping($event)"
-        (cancelReply)="replyTo.set(null)"
-      />
     }
   }
 }

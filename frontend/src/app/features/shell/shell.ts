@@ -13,12 +13,19 @@ import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
-import { UserSummary } from '../../core/api/models';
+import { Conversation } from '../../core/api/models';
 import { AuthService } from '../../core/auth/auth.service';
 import { RealtimeService } from '../../core/realtime/realtime.service';
+import { avatarHue } from '../../core/ui/avatar';
+import { THEME_OPTIONS, ThemeService } from '../../core/ui/theme';
+import { ThemeToggle } from '../../shared/theme-toggle';
 import { UserAvatar } from '../../shared/user-avatar';
+import { BotFace } from '../../shared/bot-face';
+import { AssistantLauncher } from '../assistant/assistant-launcher';
+import { AssistantStore } from '../assistant/assistant-store';
+import { AssistantWidget } from '../assistant/assistant-widget';
 import { DmStore } from '../dm/dm-store';
-import { NewDmDialog } from '../dm/new-dm-dialog';
+import { startDirectMessage } from '../dm/new-dm-dialog';
 import { NotificationBell } from '../notifications/notification-bell';
 import { NotificationStore } from '../notifications/notification-store';
 import { PresenceStore } from '../presence/presence-store';
@@ -30,7 +37,10 @@ import { RoomStore } from '../rooms/room-store';
 @Component({
   selector: 'app-shell',
   imports: [
+    AssistantLauncher,
+    BotFace,
     NotificationBell,
+    ThemeToggle,
     UserAvatar,
     RouterLink,
     RouterLinkActive,
@@ -50,6 +60,8 @@ import { RoomStore } from '../rooms/room-store';
     RealtimeService,
     RoomStore,
     DmStore,
+    AssistantStore,
+    AssistantWidget,
     PresenceStore,
     NotificationStore,
     ProfileStore,
@@ -65,6 +77,16 @@ export class Shell {
   protected readonly dialogs = inject(RoomDialogs);
   protected readonly realtime = inject(RealtimeService);
   protected readonly dms = inject(DmStore);
+  protected readonly assistant = inject(AssistantStore);
+  /** SmartBot is pinned above the list, so it's left out of it. */
+  protected readonly peopleConversations = computed(() =>
+    this.dms.conversations().filter((c) => !c.bot && !this.assistant.isBot(c.userId)),
+  );
+  protected readonly assistantWidget = inject(AssistantWidget);
+  protected readonly theme = inject(ThemeService);
+  protected readonly themeOptions = THEME_OPTIONS;
+  /** Each room keeps the same colour everywhere, like the avatars. */
+  protected readonly hue = avatarHue;
   protected readonly presence = inject(PresenceStore);
   protected readonly profile = inject(ProfileStore);
   private readonly datePipe = inject(DatePipe);
@@ -108,18 +130,13 @@ export class Shell {
       });
   }
 
+  /** The second line of a conversation in the sidebar. */
+  protected preview(conversation: Conversation): string {
+    const text = conversation.lastMessage || 'Sent a file';
+    return conversation.lastFromMe ? `You: ${text}` : text;
+  }
+
   protected openNewDm(): void {
-    this.dialog
-      // The shell's injector, so the dialog can use the per-login stores (online status).
-      .open<NewDmDialog, void, UserSummary>(NewDmDialog, {
-        width: '440px',
-        injector: this.injector,
-      })
-      .afterClosed()
-      .subscribe((user) => {
-        if (user) {
-          void this.router.navigate(['/dm', user.id]);
-        }
-      });
+    startDirectMessage(this.dialog, this.injector, this.router);
   }
 }

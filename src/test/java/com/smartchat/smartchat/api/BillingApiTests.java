@@ -225,4 +225,34 @@ class BillingApiTests extends IntegrationTestBase {
 
     private record Checkout(long paymentId, String sessionId) {
     }
+
+    @Test
+    void razorpayEndpointsAreOffWithoutRazorpayKeys() throws Exception {
+        TestUser user = registerUser();
+
+        mockMvc.perform(post("/api/billing/razorpay/verify")
+                        .header(HttpHeaders.AUTHORIZATION, user.bearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"paymentId\": 1, \"razorpayPaymentId\": \"pay_x\", \"razorpaySignature\": \"abc\"}"))
+                .andExpect(status().isNotFound());
+        // The webhook needs no JWT (Razorpay signs it instead), so this is a 404, not a 401.
+        mockMvc.perform(post("/api/billing/razorpay/webhook")
+                        .header("X-Razorpay-Signature", "abc")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void theSimulatedCheckoutHasNoRazorpayOptions() throws Exception {
+        TestUser user = registerUser();
+
+        mockMvc.perform(post("/api/billing/checkout")
+                        .header(HttpHeaders.AUTHORIZATION, user.bearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"plan\": \"PREMIUM_MONTH\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.checkoutUrl").isNotEmpty())
+                .andExpect(jsonPath("$.razorpay").doesNotExist());
+    }
 }

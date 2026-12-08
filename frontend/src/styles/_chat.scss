@@ -1,0 +1,215 @@
+// ---------- Room and direct-message pages ----------
+
+// Faint doodles (speech bubble, sparkle, paperclip, hash) behind chats, the home banner and the
+// sign-in panel. The pattern is a mask, so it takes the theme's colour.
+.doodles {
+  position: relative;
+  isolation: isolate;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: var(--sc-pattern-ink);
+    mask: var(--sc-pattern) 0 0 / 180px 180px repeat;
+  }
+}
+
+// RoomPage and DmPage (host classes `chat-surface doodles`).
+.chat-surface {
+  background: var(--sc-canvas);
+}
+
+// Frosted header over the doodles.
+.chat-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 12px 20px;
+  background: color-mix(in srgb, var(--sc-panel) 80%, transparent);
+  backdrop-filter: blur(14px) saturate(1.4);
+  border-bottom: 1px solid var(--sc-edge);
+
+  h1 {
+    margin: 0;
+    font: var(--mat-sys-title-large);
+    font-weight: 700;
+    letter-spacing: -0.015em;
+  }
+
+  p {
+    margin: 1px 0 0;
+    font: var(--mat-sys-body-small);
+    color: var(--mat-sys-on-surface-variant);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+// Under the header: the conversation, and on wide screens the details panel beside it.
+.chat-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.chat-main {
+  // Messages and the message box share a centred column, so they don't stretch across big screens.
+  --chat-column: 880px;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+
+  .messages > *,
+  app-typing-indicator {
+    box-sizing: border-box;
+    max-width: var(--chat-column);
+    margin-inline: auto;
+    width: 100%;
+  }
+
+  // Keep the message box clear of the SmartBot button (shown from tablet width up)…
+  @media (min-width: 769px) {
+    --launcher-space: 92px;
+  }
+}
+
+.chat-header .details-toggle {
+  display: none;
+}
+
+// …which sits over the details panel instead, when that's open.
+@media (min-width: 1200px) {
+  .chat-body.with-details .chat-main {
+    --launcher-space: 0px;
+  }
+
+  .chat-header .details-toggle {
+    display: inline-flex;
+  }
+}
+
+// The top of the details panel (projected into app-chat-details by each page).
+.details-about {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 10px 0 0;
+    font: var(--mat-sys-title-large);
+    font-weight: 750;
+    letter-spacing: -0.015em;
+    overflow-wrap: anywhere;
+  }
+
+  .about-sub,
+  .about-text {
+    margin: 0;
+    font: var(--mat-sys-body-small);
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  .about-text {
+    margin-top: 6px;
+    font: var(--mat-sys-body-medium);
+    color: var(--mat-sys-on-surface);
+  }
+
+  .room-tile.xl {
+    width: 56px;
+    height: 56px;
+    border-radius: 18px;
+
+    mat-icon {
+      width: 28px;
+      height: 28px;
+      font-size: 28px;
+    }
+  }
+
+  .about-avatar .avatar {
+    width: 64px;
+    height: 64px;
+    font-size: 22px;
+  }
+
+  .about-bot {
+    width: 56px;
+    height: 56px;
+    box-shadow: var(--sc-glow);
+  }
+
+  code {
+    padding: 0 4px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--sc-violet) 12%, transparent);
+  }
+
+  // SmartBot's questions used today.
+  .quota {
+    width: 100%;
+    height: 6px;
+    margin-top: 6px;
+    border-radius: 3px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--sc-violet) 14%, transparent);
+
+    span {
+      display: block;
+      height: 100%;
+      border-radius: inherit;
+      background: var(--sc-voice);
+    }
+  }
+}
+
+// "Today" / "Yesterday" between messages.
+.day-divider {
+  display: flex;
+  justify-content: center;
+  margin: 18px 20px 8px;
+
+  span {
+    padding: 3px 12px;
+    border-radius: 999px;
+    font: var(--mat-sys-label-medium);
+    font-weight: 700;
+    color: var(--mat-sys-on-surface-variant);
+    background: color-mix(in srgb, var(--sc-panel) 85%, transparent);
+    border: 1px solid var(--sc-edge);
+    backdrop-filter: blur(8px);
+  }
+}
+
+// ---------- Main actions ----------
+
+// Filled buttons (Sign in, Create a room, Upgrade…) use the same gradient as your messages.
+.mat-mdc-unelevated-button:not(:disabled):not(.danger) {
+  --mat-button-filled-label-text-color: #fff;
+  background-image: var(--sc-voice);
+  box-shadow: 0 8px 20px -12px rgb(106 69 245 / 0.8);
+}
+
+// Check mark next to the current choice in a menu (the theme menu).
+.mat-mdc-menu-item .menu-check {
+  margin: 0 0 0 auto;
+  color: var(--mat-sys-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

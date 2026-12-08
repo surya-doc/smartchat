@@ -1,13 +1,13 @@
 <mat-sidenav-container class="shell">
   <mat-sidenav
     #drawer
-    class="sidebar"
+    class="sidebar rail"
     [mode]="isHandset() ? 'over' : 'side'"
     [opened]="!isHandset()"
     [fixedInViewport]="isHandset()"
   >
     <div class="brand">
-      <span class="brand-mark" aria-hidden="true"><mat-icon>forum</mat-icon></span>
+      <span class="brand-mark small" aria-hidden="true"><mat-icon>forum</mat-icon></span>
       <span class="brand-name">SmartChat</span>
       <app-notification-bell />
     </div>
@@ -42,15 +42,21 @@
           <a
             mat-list-item
             [routerLink]="['/rooms', room.id]"
-            routerLinkActive
+            routerLinkActive="current"
             #link="routerLinkActive"
-            [activated]="link.isActive"
             [attr.aria-current]="link.isActive ? 'page' : null"
           >
-            <mat-icon matListItemIcon>{{ room.type === 'PRIVATE' ? 'lock' : 'tag' }}</mat-icon>
-            <span matListItemTitle [class.has-unread]="store.unreadFor(room.id) > 0">
-              {{ room.name }}
+            <span
+              matListItemIcon
+              class="room-tile"
+              [style.--hue]="hue(room.name)"
+              aria-hidden="true"
+            >
+              <mat-icon>{{ room.type === 'PRIVATE' ? 'lock' : 'tag' }}</mat-icon>
             </span>
+            <span matListItemTitle [class.has-unread]="store.unreadFor(room.id) > 0">{{
+              room.name
+            }}</span>
             @if (store.unreadFor(room.id); as count) {
               <span matListItemMeta>
                 <span class="unread-badge" [attr.aria-label]="count + ' unread messages'">{{
@@ -78,24 +84,24 @@
         </button>
       </div>
       <mat-nav-list class="room-list" aria-label="Direct messages">
-        @for (conversation of dms.conversations(); track conversation.userId) {
+        @for (conversation of peopleConversations(); track conversation.userId) {
           <a
             mat-list-item
             [routerLink]="['/dm', conversation.userId]"
-            routerLinkActive
+            routerLinkActive="current"
             #dmLink="routerLinkActive"
-            [activated]="dmLink.isActive"
             [attr.aria-current]="dmLink.isActive ? 'page' : null"
           >
-            <span matListItemIcon class="avatar-wrap small" aria-hidden="true">
+            <span matListItemIcon class="avatar-wrap" aria-hidden="true">
               <app-avatar [name]="conversation.username" [url]="conversation.avatarUrl" />
               @if (presence.isOnline(conversation.username)) {
                 <span class="online-dot"></span>
               }
             </span>
-            <span matListItemTitle [class.has-unread]="dms.unreadFor(conversation.userId) > 0">
-              {{ conversation.username }}
-            </span>
+            <span matListItemTitle [class.has-unread]="dms.unreadFor(conversation.userId) > 0">{{
+              conversation.username
+            }}</span>
+            <span matListItemLine class="preview">{{ preview(conversation) }}</span>
             @if (dms.unreadFor(conversation.userId); as count) {
               <span matListItemMeta>
                 <span class="unread-badge" [attr.aria-label]="count + ' unread messages'">{{
@@ -126,6 +132,7 @@
         </span>
         <span class="me-tier">{{ planLabel() }}</span>
       </div>
+      <app-theme-toggle />
       <button
         matIconButton
         [matMenuTriggerFor]="accountMenu"
@@ -141,9 +148,27 @@
         <a mat-menu-item routerLink="/billing">
           <mat-icon>workspace_premium</mat-icon><span>Premium &amp; payments</span>
         </a>
+        <button mat-menu-item [matMenuTriggerFor]="themeMenu">
+          <mat-icon>contrast</mat-icon><span>Theme</span>
+        </button>
         <button mat-menu-item (click)="auth.logout()">
           <mat-icon>logout</mat-icon><span>Sign out</span>
         </button>
+      </mat-menu>
+      <mat-menu #themeMenu="matMenu">
+        @for (option of themeOptions; track option.mode) {
+          <button
+            mat-menu-item
+            role="menuitemradio"
+            [attr.aria-checked]="theme.mode() === option.mode"
+            (click)="theme.set(option.mode)"
+          >
+            <mat-icon>{{ option.icon }}</mat-icon><span>{{ option.label }}</span>
+            @if (theme.mode() === option.mode) {
+              <mat-icon class="menu-check" aria-hidden="true">check</mat-icon>
+            }
+          </button>
+        }
       </mat-menu>
     </div>
   </mat-sidenav>
@@ -154,7 +179,17 @@
         <button matIconButton (click)="drawer.toggle()" aria-label="Open rooms menu">
           <mat-icon>menu</mat-icon>
         </button>
-        <span class="mobile-title">SmartChat</span>
+        <span class="mobile-title brand-name">SmartChat</span>
+        @if (assistant.info()) {
+          <button
+            matIconButton
+            class="bot-button"
+            (click)="assistantWidget.open()"
+            aria-label="Ask SmartBot"
+          >
+            <app-bot-face />
+          </button>
+        }
         <app-notification-bell />
       </mat-toolbar>
     }
@@ -166,3 +201,5 @@
     <router-outlet />
   </mat-sidenav-content>
 </mat-sidenav-container>
+
+<app-assistant-launcher />

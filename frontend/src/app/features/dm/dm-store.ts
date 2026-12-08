@@ -9,7 +9,8 @@ import { RealtimeService } from '../../core/realtime/realtime.service';
 /**
  * The user's direct-message conversations with unread counts, kept live from /user/queue/dm
  * (new messages) and /user/queue/dm-updates (edits, deletes, reactions).
- * Provided by the Shell (one per login). The open conversation is kept read, like rooms.
+ * Provided by the Shell (one per login). Open conversations are kept read, like rooms. More than
+ * one can be on screen at once: a page plus the floating SmartBot chat.
  */
 @Injectable()
 export class DmStore {
@@ -17,21 +18,21 @@ export class DmStore {
   private readonly auth = inject(AuthService);
 
   private readonly _conversations = signal<Conversation[]>([]);
-  private readonly _activeUserId = signal<number | null>(null);
+  /** Conversations on screen (a user id appears once per view showing it). */
+  private readonly _open = signal<readonly number[]>([]);
   private readonly _incoming = new Subject<DirectMessage>();
   private readonly _updates = new Subject<DirectMessage>();
   private markReadTimer?: ReturnType<typeof setTimeout>;
 
   /** Most recent first. */
   readonly conversations = this._conversations.asReadonly();
-  readonly activeUserId = this._activeUserId.asReadonly();
   /** Every DM this user sends or receives, as it happens (including ones sent from their other tabs). */
   readonly incoming = this._incoming.asObservable();
   /** Changes to existing messages (edited, deleted, reacted to). Never counted as unread. */
   readonly updates = this._updates.asObservable();
   readonly totalUnread = computed(() =>
     this._conversations().reduce(
-      (sum, c) => (c.userId === this._activeUserId() ? sum : sum + c.unreadCount),
+      (sum, c) => (this._open().includes(c.userId) ? sum : sum + c.unreadCount),
       0,
     ),
   );
@@ -59,8 +60,13 @@ export class DmStore {
     this.api.conversations().subscribe((conversations) => this._conversations.set(conversations));
   }
 
+  /** Whether this conversation is on screen right now. */
+  isOpen(userId: number | null | undefined): boolean {
+    return userId != null && this._open().includes(userId);
+  }
+
   unreadFor(userId: number): number {
-    if (userId === this._activeUserId()) {
+    if (this.isOpen(userId)) {
       return 0;
     }
     return this._conversations().find((c) => c.userId === userId)?.unreadCount ?? 0;
@@ -71,13 +77,15 @@ export class DmStore {
     const fromMe = message.senderUsername === this.auth.session()?.username;
     const otherId = fromMe ? message.receiverId : message.senderId;
     const otherName = fromMe ? message.receiverUsername : message.senderUsername;
-    const isOpen = otherId === this._activeUserId();
+    const isOpen = this.isOpen(otherId);
 
     this._conversations.update((conversations) => {
       const existing = conversations.find((c) => c.userId === otherId);
       const updated: Conversation = {
         userId: otherId,
         username: otherName,
+        avatarUrl: existing?.avatarUrl ?? (fromMe ? null : message.senderAvatarUrl),
+        bot: existing?.bot ?? (!fromMe && !!message.senderBot),
         lastMessageId: message.id,
         lastMessage: message.content,
         lastSentAt: message.sentAt,
@@ -103,18 +111,24 @@ export class DmStore {
     this._updates.next(message);
   }
 
-  /** Called when a conversation opens (userId) or closes (null). */
-  setActive(userId: number | null): void {
-    this._activeUserId.set(userId);
-    if (userId !== null) {
-      this.markRead(userId);
-    }
+  /** A view started showing this conversation: it's read now, and stays read while open. */
+  open(userId: number): void {
+    this._open.update((open) => [...open, userId]);
+    this.markRead(userId);
+  }
+
+  /** A view stopped showing it (call once for each open()). */
+  close(userId: number): void {
+    this._open.update((open) => {
+      const index = open.indexOf(userId);
+      return index < 0 ? open : [...open.slice(0, index), ...open.slice(index + 1)];
+    });
   }
 
   private scheduleMarkRead(userId: number): void {
     clearTimeout(this.markReadTimer);
     this.markReadTimer = setTimeout(() => {
-      if (this._activeUserId() === userId) {
+      if (this.isOpen(userId)) {
         this.markRead(userId);
       }
     }, 1000);

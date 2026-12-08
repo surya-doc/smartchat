@@ -1,0 +1,56 @@
+@if (available()) {
+  @if (widget.isOpen()) {
+    <section class="panel" role="dialog" aria-label="SmartBot" (keydown.escape)="onEscape($event)">
+      <header class="panel-head">
+        <app-bot-face />
+        <div class="panel-title">
+          <h2>SmartBot <span class="ai-badge">AI</span></h2>
+          <p>{{ status() }}</p>
+        </div>
+        <button
+          matIconButton
+          (click)="expand()"
+          matTooltip="Open as a full chat"
+          aria-label="Open as a full chat"
+        >
+          <mat-icon>open_in_full</mat-icon>
+        </button>
+        <button
+          matIconButton
+          (click)="widget.close()"
+          matTooltip="Close"
+          aria-label="Close SmartBot"
+        >
+          <mat-icon>close</mat-icon>
+        </button>
+      </header>
+      <app-dm-page
+        [userId]="'' + botId()"
+        [embedded]="true"
+        [prompt]="widget.prompt()"
+        (prompted)="widget.promptUsed()"
+      />
+    </section>
+  }
+
+  <button
+    type="button"
+    class="fab"
+    [class.open]="widget.isOpen()"
+    (click)="widget.toggle()"
+    [attr.aria-expanded]="widget.isOpen()"
+    [attr.aria-label]="widget.isOpen() ? 'Close SmartBot' : 'Ask SmartBot'"
+    matTooltip="Ask SmartBot"
+    [matTooltipDisabled]="widget.isOpen()"
+    matTooltipPosition="left"
+  >
+    @if (widget.isOpen()) {
+      <mat-icon>close</mat-icon>
+    } @else {
+      <app-bot-face />
+    }
+    @if (unread() && !widget.isOpen()) {
+      <span class="unread-badge" [attr.aria-label]="unread() + ' unread'">{{ unread() }}</span>
+    }
+  </button>
+}

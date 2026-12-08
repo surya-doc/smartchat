@@ -3,6 +3,11 @@
 #   docker compose down       stop them (data is kept in the mysql-data volume)
 #   docker compose down -v    stop and wipe the database
 #
+# Optional, for the AI assistant (free, runs on this machine):
+#   docker compose --profile ai up -d ollama
+#   docker compose exec ollama ollama pull llama3.2:3b
+#   then run the backend with ASSISTANT_BASE_URL=http://localhost:11434/v1 ASSISTANT_MODEL=llama3.2:3b
+#
 # MySQL is published on 3307 so it does not clash with a MySQL already installed on 3306.
 
 services:
@@ -47,5 +52,16 @@ services:
       timeout: 10s
       retries: 20
 
+  ollama:
+    # Only started with --profile ai. Models are kept in the ollama-models volume.
+    image: ollama/ollama:latest
+    container_name: smartchat-ollama
+    profiles: ["ai"]
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama-models:/root/.ollama
+
 volumes:
   mysql-data:
+  ollama-models:

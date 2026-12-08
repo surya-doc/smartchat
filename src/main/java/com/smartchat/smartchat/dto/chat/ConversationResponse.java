@@ -14,6 +14,7 @@ public record ConversationResponse(
         String lastMessage,
         LocalDateTime lastSentAt,
         boolean lastFromMe,
-        long unreadCount
+        long unreadCount,
+        boolean bot
 ) {
 }

@@ -1,0 +1,305 @@
+.home {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 24px clamp(16px, 3vw, 32px) 40px;
+
+  > * {
+    flex: none;
+    width: 100%;
+    max-width: 1160px;
+    margin: 0 auto;
+    box-sizing: border-box;
+  }
+}
+
+// The banner (also .doodles): the rail's ink colour and a glow of the brand gradient.
+.hero {
+  color-scheme: dark;
+  overflow: hidden;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 32px clamp(20px, 3vw, 36px) 28px;
+  border-radius: 28px;
+  background: var(--sc-rail);
+  color: var(--mat-sys-on-surface);
+
+  &::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    top: -220px;
+    right: -140px;
+    width: 460px;
+    height: 460px;
+    border-radius: 50%;
+    background: var(--sc-voice);
+    filter: blur(80px);
+    opacity: 0.55;
+  }
+
+  h1 {
+    margin: 0;
+    font-family: var(--sc-font-display);
+    font-size: clamp(30px, 4vw, 46px);
+    line-height: 1.05;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+  }
+}
+
+.hero-summary {
+  max-width: 52ch;
+  margin: 10px 0 0;
+  font: var(--mat-sys-body-large);
+  color: rgb(255 255 255 / 0.74);
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.online {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+
+  // Under the text on narrow screens: line up on the left with it.
+  @media (max-width: 700px) {
+    align-items: flex-start;
+  }
+}
+
+.stack {
+  display: flex;
+
+  app-avatar {
+    box-shadow: 0 0 0 3px var(--sc-rail);
+
+    & + app-avatar {
+      margin-left: -10px;
+    }
+  }
+}
+
+.online-text {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: var(--mat-sys-label-large);
+  color: rgb(255 255 255 / 0.8);
+}
+
+.pulse {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--sc-mint);
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: pulse 2.4s infinite;
+  }
+}
+
+@keyframes pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgb(52 227 176 / 0.6);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 9px rgb(52 227 176 / 0);
+  }
+}
+
+.home-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(300px, 1fr);
+  gap: 20px;
+  align-items: start;
+
+  @media (max-width: 1100px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.panel {
+  padding: 14px 10px 10px;
+  border-radius: 24px;
+  background: var(--sc-panel);
+  border: 1px solid var(--sc-edge);
+  box-shadow: var(--sc-shadow);
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px 4px 12px;
+}
+
+h2 {
+  margin: 0;
+  font: var(--mat-sys-title-large);
+  font-weight: 700;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 16px;
+  color: inherit;
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    background: color-mix(in srgb, var(--mat-sys-primary) 8%, transparent);
+  }
+}
+
+.row-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.row-title,
+.row-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row-title {
+  font: var(--mat-sys-title-small);
+  font-weight: 650;
+
+  &.unread {
+    font-weight: 800;
+  }
+}
+
+.row-sub {
+  margin: 0;
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.row-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  font: var(--mat-sys-label-small);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.panel-empty {
+  margin: 4px 12px 10px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+// SmartBot: outlined in the gradient, like its answers in the chat.
+.bot-panel {
+  padding: 18px;
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(var(--sc-panel), var(--sc-panel)) padding-box,
+    var(--sc-voice) border-box;
+
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+}
+
+.bot-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.bot-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.ideas {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.idea {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 14px;
+  text-align: left;
+  cursor: pointer;
+  background: color-mix(in srgb, var(--sc-violet) 9%, transparent);
+  color: inherit;
+  font: var(--mat-sys-body-medium);
+  font-weight: 600;
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    background: color-mix(in srgb, var(--sc-violet) 16%, transparent);
+  }
+
+  mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+    color: var(--mat-sys-tertiary);
+  }
+}
+
+.plan {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 20px;
+  border: 1px solid color-mix(in srgb, var(--sc-sun) 35%, transparent);
+  background: color-mix(in srgb, var(--sc-sun) 10%, var(--sc-panel));
+  color: inherit;
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    border-color: var(--sc-sun);
+  }
+
+  > mat-icon {
+    color: var(--sc-sun);
+  }
+
+  .go {
+    color: var(--mat-sys-on-surface-variant);
+  }
+}

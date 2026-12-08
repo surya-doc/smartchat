@@ -28,6 +28,16 @@ public class KafkaConfig {
         return TopicBuilder.name(KafkaTopics.ROOM_MESSAGES_DLT).partitions(PARTITIONS).replicas(1).build();
     }
 
+    @Bean
+    public NewTopic assistantRequestsTopic() {
+        return TopicBuilder.name(KafkaTopics.ASSISTANT_REQUESTS).partitions(PARTITIONS).replicas(1).build();
+    }
+
+    @Bean
+    public NewTopic assistantRequestsDeadLetterTopic() {
+        return TopicBuilder.name(KafkaTopics.ASSISTANT_REQUESTS_DLT).partitions(PARTITIONS).replicas(1).build();
+    }
+
     /**
      * Applied to every {@code @KafkaListener} by Spring Boot.
      * <ul>

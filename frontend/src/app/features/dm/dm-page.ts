@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
@@ -8,6 +9,7 @@ import {
   computed,
   inject,
   input,
+  output,
   signal,
   viewChild,
 } from '@angular/core';
@@ -37,10 +39,15 @@ import { UsersApi } from '../../core/api/users-api';
 import { AuthService } from '../../core/auth/auth.service';
 import { problemMessage } from '../../core/http/problem-detail';
 import { RealtimeService } from '../../core/realtime/realtime.service';
+import { ChatLayout } from '../../core/ui/chat-layout';
+import { BotFace } from '../../shared/bot-face';
+import { ChatDetails } from '../../shared/chat-details';
 import { Composer, ComposerMessage, ReplyTarget } from '../../shared/composer';
+import { MarkdownView } from '../../shared/markdown';
 import { UserAvatar } from '../../shared/user-avatar';
 import { confirm } from '../../shared/confirm-dialog';
 import { TypingIndicator } from '../../shared/typing-indicator';
+import { AssistantStore } from '../assistant/assistant-store';
 import { PresenceStore } from '../presence/presence-store';
 import { openUserProfile } from '../profile/user-profile-dialog';
 import { ProfileStore } from '../profile/profile-store';
@@ -68,7 +75,7 @@ export function dmToChatMessage(dm: DirectMessage): ChatMessage {
     senderUsername: dm.senderUsername,
     senderAvatarUrl: dm.senderAvatarUrl ?? null,
     senderPremium: dm.senderPremium ?? null,
-    senderType: 'USER',
+    senderType: dm.senderBot ? 'BOT' : 'USER',
     sentAt: dm.sentAt,
     isEdited: dm.isEdited,
     isDeleted: dm.isDeleted,
@@ -97,16 +104,21 @@ type DmEvent =
 @Component({
   selector: 'app-dm-page',
   imports: [
+    BotFace,
+    ChatDetails,
+    DatePipe,
     RouterLink,
     MatButtonModule,
     MatIconModule,
     MatProgressSpinnerModule,
     MatTooltipModule,
     Composer,
+    MarkdownView,
     MessageItemComponent,
     TypingIndicator,
     UserAvatar,
   ],
+  host: { class: 'chat-surface doodles', '[class.embedded]': 'embedded()' },
   templateUrl: './dm-page.html',
   styleUrl: './dm-page.scss',
 })
@@ -122,9 +134,32 @@ export class DmPage {
   private readonly auth = inject(AuthService);
   private readonly title = inject(Title);
   protected readonly presence = inject(PresenceStore);
+  protected readonly assistant = inject(AssistantStore);
+
+  /** Ideas shown in an empty chat with SmartBot; clicking one asks it. */
+  protected readonly suggestions = [
+    'Explain how HTTPS keeps my messages private, simply',
+    'Write a polite message asking for a deadline extension',
+    'Give me 5 practice interview questions on Java collections',
+    'What can you do?',
+  ];
 
   /** The :userId route param. */
   readonly userId = input.required<string>();
+  /** ?prompt= (or the floating SmartBot's idea): put it in the box, ready to send. */
+  readonly prompt = input<string | null>();
+  /** The prompt is in the box now (the floating chat then forgets it). */
+  readonly prompted = output<void>();
+  private prefilled: string | null = null;
+  /**
+   * Inside the floating SmartBot chat: no header (the panel has its own), no details panel, and
+   * the browser tab's title stays as it is.
+   */
+  readonly embedded = input(false);
+  protected readonly layout = inject(ChatLayout);
+  protected readonly showDetails = computed(() => this.layout.detailsOpen() && !this.embedded());
+  /** The conversation this view told the store it's showing. */
+  private openId: number | null = null;
 
   protected readonly state = signal<LoadState>({ status: 'loading' });
   protected readonly user = computed(() => {
@@ -135,17 +170,36 @@ export class DmPage {
     const state = this.state();
     return state.status === 'error' ? state.message : null;
   });
-  private readonly messages = signal<ChatMessage[]>([]);
+  protected readonly messages = signal<ChatMessage[]>([]);
   protected readonly items = computed(() => toMessageItems(this.messages()));
   protected readonly hasOlder = signal(false);
   protected readonly loadingOlder = signal(false);
   protected readonly me = computed(() => this.auth.session()?.username);
+  /** Chatting with SmartBot, the AI assistant. */
+  protected readonly isBot = computed(() => {
+    const user = this.user();
+    return !!user && (!!user.bot || this.assistant.isBot(user.id));
+  });
+  /** Under SmartBot's name: whether it's connected, and today's questions left. */
+  protected readonly botStatus = computed(() => {
+    const info = this.assistant.info();
+    if (!info) {
+      return 'AI assistant';
+    }
+    if (!info.connected) {
+      return 'AI assistant · not connected to a model yet';
+    }
+    return `AI assistant · ${this.assistant.remaining()} of ${info.dailyLimit} questions left today`;
+  });
   protected readonly sending = signal(false);
 
   /** When to hide the other person's "typing…" (epoch ms), or null when they aren't typing. */
   private readonly typingUntil = signal<number | null>(null);
   protected readonly typingText = computed(() => {
     const user = this.user();
+    if (this.isBot() && this.assistant.drafts().length) {
+      return null; // the answer itself is appearing
+    }
     return user && this.typingUntil() !== null ? typingLabel([user.username]) : null;
   });
   /** Who we last told "typing", so "stopped" goes to the same person after switching chats. */
@@ -181,9 +235,22 @@ export class DmPage {
       }
     }, 1000);
 
+    afterRenderEffect(() => {
+      const prompt = this.prompt();
+      const composer = this.composer();
+      if (!prompt) {
+        this.prefilled = null; // the same idea can be picked again later
+      } else if (composer && this.isBot() && prompt !== this.prefilled) {
+        this.prefilled = prompt;
+        composer.prefill(prompt);
+        this.prompted.emit();
+      }
+    });
+
     afterRenderEffect({
       write: () => {
         this.items();
+        this.assistant.drafts(); // follow an answer as it streams in
         const element = this.scroller()?.nativeElement;
         if (!element) {
           return;
@@ -200,7 +267,9 @@ export class DmPage {
     inject(DestroyRef).onDestroy(() => {
       clearInterval(pruneTimer);
       this.onTyping(false);
-      this.store.setActive(null);
+      if (this.openId !== null) {
+        this.store.close(this.openId);
+      }
     });
   }
 
@@ -246,7 +315,11 @@ export class DmPage {
     this.replyTo.set(null);
     this.pinnedToBottom = true;
     this.composer()?.reset();
-    this.store.setActive(userId);
+    if (this.openId !== null) {
+      this.store.close(this.openId);
+    }
+    this.store.open(userId);
+    this.openId = userId;
   }
 
   private handle(event: DmEvent): void {
@@ -257,7 +330,9 @@ export class DmPage {
           mergeMessages(current, [...event.messages].reverse().map(dmToChatMessage)),
         );
         this.hasOlder.set(event.messages.length === PAGE_SIZE);
-        this.title.setTitle(`${event.user.username} · SmartChat`);
+        if (!this.embedded()) {
+          this.title.setTitle(`${event.user.username} · SmartChat`);
+        }
         this.state.set({ status: 'ready', user: event.user });
         break;
       case 'history':
@@ -267,6 +342,9 @@ export class DmPage {
         break;
       case 'live':
         this.messages.update((messages) => upsertMessage(messages, dmToChatMessage(event.message)));
+        if (event.message.senderBot) {
+          this.assistant.clearDrafts(); // the finished answer replaces the one being written
+        }
         // Someone who just sent a message has stopped typing.
         if (event.message.senderUsername !== this.me()) {
           this.typingUntil.set(null);
@@ -305,10 +383,18 @@ export class DmPage {
         this.replyTo.set(null);
         this.pinnedToBottom = true;
         this.messages.update((messages) => upsertMessage(messages, dmToChatMessage(dm)));
+        if (this.isBot()) {
+          this.assistant.refresh(); // one question fewer left today
+        }
       },
       // The error interceptor already shows why; the composer keeps the text.
       error: () => this.sending.set(false),
     });
+  }
+
+  /** A suggestion in the empty SmartBot chat. */
+  protected ask(question: string): void {
+    this.send({ content: question, attachmentId: null });
   }
 
   /** Clicking a sender's name or avatar. */

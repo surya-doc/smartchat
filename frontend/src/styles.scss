@@ -1,32 +1,26 @@
-@use '@angular/material' as mat;
-
-// Material 3 theme. `color-scheme: light dark` follows the operating system setting,
-// and every colour below comes from --mat-sys-* variables, so dark mode works everywhere.
-html {
-  height: 100%;
-  color-scheme: light dark;
-  @include mat.theme(
-    (
-      color: (
-        primary: mat.$violet-palette,
-        tertiary: mat.$azure-palette,
-      ),
-      typography: Roboto,
-      density: 0,
-    )
-  );
-}
+@use 'styles/theme';
+@use 'styles/chat';
 
 body {
   margin: 0;
   height: 100%;
-  background: var(--mat-sys-surface);
+  background: var(--sc-canvas);
   color: var(--mat-sys-on-surface);
   font: var(--mat-sys-body-medium);
+  -webkit-font-smoothing: antialiased;
 }
 
 a {
   color: var(--mat-sys-primary);
+}
+
+::selection {
+  background: color-mix(in srgb, var(--sc-violet) 32%, transparent);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--mat-sys-on-surface) 22%, transparent) transparent;
 }
 
 // ---------- Shared building blocks ----------
@@ -39,7 +33,6 @@ a {
   flex-direction: column;
 }
 
-.auth-card mat-form-field,
 .dialog-form mat-form-field {
   width: 100%;
 }
@@ -47,13 +40,26 @@ a {
 .brand-mark {
   display: inline-grid;
   place-items: center;
+  flex: none;
   width: 40px;
   height: 40px;
-  border-radius: 12px;
-  background: var(--mat-sys-primary);
-  color: var(--mat-sys-on-primary);
+  border-radius: 13px;
+  background: var(--sc-voice);
+  color: #fff;
+  box-shadow: var(--sc-glow);
+  transform: rotate(-4deg);
 }
 
+.brand-name {
+  font-family: var(--sc-font-display);
+  font-size: 22px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  font-variation-settings: 'opsz' 48;
+}
+
+// Initials on a colour that stays the same for each name; light-dark() follows the theme
+// (and the always-dark sidebar).
 .avatar {
   --hue: 260;
   display: inline-grid;
@@ -64,33 +70,60 @@ a {
   border-radius: 50%;
   font: var(--mat-sys-label-large);
   font-weight: 700;
-  color: hsl(var(--hue) 60% 25%);
-  background: hsl(var(--hue) 70% 85%);
-}
+  color: light-dark(hsl(var(--hue) 70% 28%), hsl(var(--hue) 90% 88%));
+  background: light-dark(hsl(var(--hue) 90% 88%), hsl(var(--hue) 50% 32%));
 
-@media (prefers-color-scheme: dark) {
-  .avatar {
-    color: hsl(var(--hue) 70% 88%);
-    background: hsl(var(--hue) 40% 30%);
+  &.is-bot {
+    color: #fff;
+    background: var(--sc-voice);
   }
 }
 
-// "Today" / "Yesterday" separators in message lists.
-.day-divider {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 16px 20px 8px;
-  font: var(--mat-sys-label-medium);
-  color: var(--mat-sys-on-surface-variant);
+// A room's badge: # or a lock on the room's own colour, like the avatars.
+.room-tile {
+  --hue: 260;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  color: light-dark(hsl(var(--hue) 75% 30%), hsl(var(--hue) 95% 86%));
+  background: light-dark(hsl(var(--hue) 95% 90%), hsl(var(--hue) 55% 30%));
 
-  &::before,
-  &::after {
-    content: '';
-    flex: 1;
-    height: 1px;
-    background: var(--mat-sys-outline-variant);
+  mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
   }
+
+  &.large {
+    width: 42px;
+    height: 42px;
+    border-radius: 14px;
+
+    mat-icon {
+      width: 22px;
+      height: 22px;
+      font-size: 22px;
+    }
+  }
+}
+
+// Unread counts in the sidebar and on the home page.
+.unread-badge {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  display: inline-grid;
+  place-items: center;
+  font: var(--mat-sys-label-small);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: var(--sc-voice);
+  color: #fff;
 }
 
 // Avatar with an optional green "online" dot in the corner.
@@ -107,8 +140,8 @@ a {
     width: 12px;
     height: 12px;
     border-radius: 50%;
-    background: #2e9d57;
-    box-shadow: 0 0 0 2px var(--mat-sys-surface);
+    background: var(--sc-mint);
+    box-shadow: 0 0 0 2px var(--sc-ring, var(--sc-canvas));
   }
 }
 
@@ -117,8 +150,8 @@ a {
   align-items: center;
   gap: 8px;
   margin: 0 0 16px;
-  padding: 10px 12px;
-  border-radius: 8px;
+  padding: 10px 14px;
+  border-radius: 14px;
   font: var(--mat-sys-body-medium);
 
   mat-icon {
@@ -147,35 +180,42 @@ a {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 24px;
+  padding: 28px 24px 40px;
 
   > * {
     max-width: 760px;
     margin-left: auto;
     margin-right: auto;
+    box-sizing: border-box;
   }
 
   h1 {
-    margin: 0 auto 16px;
-    font: var(--mat-sys-headline-small);
+    margin: 4px auto 20px;
+    font-family: var(--sc-font-display);
+    font-size: 34px;
+    line-height: 1.15;
+    font-weight: 750;
+    letter-spacing: -0.025em;
   }
 }
 
 .settings-card {
   margin-bottom: 16px;
-  padding: 20px 24px;
-  border-radius: 16px;
-  background: var(--mat-sys-surface-container-low);
-  border: 1px solid var(--mat-sys-outline-variant);
+  padding: 22px 24px;
+  border-radius: 22px;
+  background: var(--sc-panel);
+  border: 1px solid var(--sc-edge);
+  box-shadow: var(--sc-shadow);
 
   h2 {
     margin: 0 0 12px;
     font: var(--mat-sys-title-medium);
+    font-weight: 700;
   }
 }
 
 .premium-badge {
-  color: #c9a227;
+  color: var(--sc-sun);
 }
 
 .muted {
@@ -206,8 +246,10 @@ a {
 
   h1,
   h2 {
-    margin: 12px 0 0;
+    margin: 16px 0 0;
     font: var(--mat-sys-headline-small);
+    font-weight: 700;
+    letter-spacing: -0.015em;
   }
 
   &.small h2 {
@@ -227,8 +269,10 @@ a {
   width: 72px;
   height: 72px;
   border-radius: 24px;
-  background: var(--mat-sys-primary-container);
-  color: var(--mat-sys-on-primary-container);
+  background: var(--sc-voice);
+  color: #fff;
+  box-shadow: var(--sc-glow);
+  transform: rotate(-6deg);
 
   mat-icon {
     font-size: 36px;
@@ -243,62 +287,6 @@ a {
   justify-content: center;
   gap: 12px;
   margin-top: 20px;
-}
-
-// ---------- Login and register ----------
-
-.auth-page {
-  min-height: 100dvh;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-  box-sizing: border-box;
-  background:
-    radial-gradient(circle at 15% 20%, var(--mat-sys-primary-container), transparent 45%),
-    radial-gradient(circle at 85% 80%, var(--mat-sys-tertiary-container), transparent 45%),
-    var(--mat-sys-surface);
-}
-
-.auth-card {
-  width: 100%;
-  max-width: 400px;
-  padding: 32px;
-  box-sizing: border-box;
-  border-radius: 24px;
-  background: var(--mat-sys-surface-container-lowest);
-  box-shadow: var(--mat-sys-level2);
-
-  form {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-}
-
-.auth-header {
-  margin-bottom: 24px;
-  text-align: center;
-
-  h1 {
-    margin: 16px 0 4px;
-    font: var(--mat-sys-headline-small);
-  }
-
-  p {
-    margin: 0;
-    color: var(--mat-sys-on-surface-variant);
-  }
-}
-
-.auth-submit {
-  height: 48px;
-  margin-top: 8px;
-}
-
-.auth-switch {
-  margin: 20px 0 0;
-  text-align: center;
-  color: var(--mat-sys-on-surface-variant);
 }
 
 // ---------- Dialogs (rendered in an overlay, so styled globally) ----------
@@ -556,4 +544,101 @@ button.danger {
   padding: 24px 0;
   text-align: center;
   color: var(--mat-sys-on-surface-variant);
+}
+
+// The composer's "Convert to" menus (rendered in an overlay, outside the component).
+.convert-menu {
+  .menu-title {
+    min-height: 32px;
+    font: var(--mat-sys-label-medium);
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  .choice-hint {
+    margin-left: 8px;
+    font: var(--mat-sys-body-small);
+    color: var(--mat-sys-on-surface-variant);
+  }
+}
+
+// "AI" next to SmartBot's name (message list, the answer being written, the sidebar).
+.ai-badge {
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--sc-voice);
+  color: #fff;
+  font: var(--mat-sys-label-small);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+// Files sent in messages: images inline, anything else as a download card.
+.attachment-image {
+  display: inline-block;
+  margin-top: 4px;
+  border-radius: 16px;
+  overflow: hidden;
+  line-height: 0;
+  border: 1px solid var(--sc-edge);
+
+  img {
+    display: block;
+    max-width: min(320px, 100%);
+    max-height: 240px;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    background: var(--mat-sys-surface-container);
+  }
+}
+
+.attachment-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(360px, 100%);
+  margin-top: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--sc-edge);
+  border-radius: 16px;
+  background: var(--sc-bubble);
+  box-shadow: var(--sc-shadow);
+  color: inherit;
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    border-color: var(--mat-sys-primary);
+  }
+
+  .file-type {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    font-size: 32px;
+    color: var(--mat-sys-primary);
+  }
+
+  .file-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .file-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: var(--mat-sys-label-large);
+  }
+
+  .file-size {
+    font: var(--mat-sys-body-small);
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  .download {
+    flex: none;
+    color: var(--mat-sys-on-surface-variant);
+  }
 }

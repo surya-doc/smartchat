@@ -9,6 +9,8 @@ import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { safeReturnUrl } from '../../core/auth/return-url';
 import { problemMessage } from '../../core/http/problem-detail';
+import { ThemeToggle } from '../../shared/theme-toggle';
+import { AuthShowcase } from './auth-showcase';
 import { GoogleSignIn } from './google-sign-in';
 
 @Component({
@@ -21,9 +23,12 @@ import { GoogleSignIn } from './google-sign-in';
     MatIconModule,
     MatInputModule,
     MatProgressSpinnerModule,
+    AuthShowcase,
     GoogleSignIn,
+    ThemeToggle,
   ],
   templateUrl: './login-page.html',
+  styleUrl: './auth-page.scss',
 })
 export class LoginPage {
   private readonly auth = inject(AuthService);

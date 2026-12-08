@@ -1,5 +1,7 @@
 package com.smartchat.smartchat.messaging;
 
+import com.smartchat.smartchat.assistant.AssistantRequestEvent;
+import com.smartchat.smartchat.entity.DirectMessage;
 import com.smartchat.smartchat.entity.Message;
 import com.smartchat.smartchat.entity.OutboxEvent;
 import com.smartchat.smartchat.repository.OutboxEventRepository;
@@ -38,6 +40,23 @@ public class OutboxService {
                 .eventType(event.type())
                 .topic(KafkaTopics.ROOM_MESSAGES)
                 .messageKey(String.valueOf(event.roomId()))
+                .payload(jsonMapper.writeValueAsString(event))
+                .build());
+    }
+
+    /** Asks the AI assistant to answer this message (it reads the conversation itself). */
+    public void assistantRequested(DirectMessage question) {
+        AssistantRequestEvent event = new AssistantRequestEvent(
+                UUID.randomUUID().toString(),
+                question.getId(),
+                question.getSender().getId(),
+                Instant.now());
+
+        outboxEventRepository.save(OutboxEvent.builder()
+                .eventId(event.eventId())
+                .eventType(AssistantRequestEvent.TYPE)
+                .topic(KafkaTopics.ASSISTANT_REQUESTS)
+                .messageKey(String.valueOf(event.userId()))
                 .payload(jsonMapper.writeValueAsString(event))
                 .build());
     }

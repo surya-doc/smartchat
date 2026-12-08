@@ -23,3 +23,7 @@ app:
     client-id: test-client-id.apps.googleusercontent.com
   billing:
     webhook-secret: whsec_test_only_webhook_secret_0123456789
+  assistant:
+    free-daily-messages: 3        # small so the daily-limit test is quick
+    premium-daily-messages: 5
+    concurrency: 1

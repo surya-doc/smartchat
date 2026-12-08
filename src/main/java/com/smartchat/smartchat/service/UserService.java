@@ -34,7 +34,7 @@ import java.util.Set;
 public class UserService {
 
     /** ImageIO can decode these; WebP would need an extra library. */
-    private static final Set<String> AVATAR_TYPES = Set.of("image/png", "image/jpeg", "image/gif");
+    private static final Set<String> AVATAR_TYPES = Set.of("image/png", "image/jpeg", "image/gif", "image/webp");
 
     private final UserRepository userRepository;
     private final FileService fileService;
@@ -120,7 +120,7 @@ public class UserService {
             throw new UncheckedIOException(e);
         }
         if (!supported) {
-            throw new UnsupportedFileTypeException("Use a PNG, JPG or GIF image.");
+            throw new UnsupportedFileTypeException("Use a PNG, JPG, GIF or WebP image.");
         }
 
         User user = getByEmail(email);
@@ -151,7 +151,7 @@ public class UserService {
 
     public UserSummary toSummary(User user) {
         return new UserSummary(user.getId(), user.getUsername(), avatarUrl(user), user.getBio(),
-                isPremium(user), user.getCreatedAt());
+                isPremium(user), user.getCreatedAt(), user.isBot());
     }
 
     private UserResponse toProfile(User user) {

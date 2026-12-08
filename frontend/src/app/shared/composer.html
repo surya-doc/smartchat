@@ -26,10 +26,73 @@
           [value]="file.progress"
           [attr.aria-label]="'Uploading ' + file.name"
         />
+      } @else if (file.converting) {
+        <span class="file-size" aria-live="polite">Converting to {{ file.converting }}…</span>
+        <mat-progress-bar mode="indeterminate" [attr.aria-label]="'Converting ' + file.name" />
       } @else {
         <span class="file-size">{{ formatBytes(file.size) }} · ready to send</span>
+        @if (file.original; as original) {
+          <span class="file-converted">
+            Converted from {{ original.name }} ({{ formatBytes(original.size) }})
+          </span>
+        }
+        @if (file.conversionError) {
+          <span class="convert-error" role="alert">{{ file.conversionError }}</span>
+        }
       }
     </div>
+    @if (file.attachment && !file.converting) {
+      @if (file.original) {
+        <button
+          matButton
+          type="button"
+          class="undo-convert"
+          (click)="undoConversion()"
+          matTooltip="Send the original file instead"
+        >
+          Undo
+        </button>
+      }
+      @if (file.targets.length) {
+        <button
+          matButton
+          type="button"
+          class="convert"
+          [matMenuTriggerFor]="convertMenu"
+          [attr.aria-label]="'Convert ' + file.name + ' to another format'"
+        >
+          <ng-container><mat-icon>swap_horiz</mat-icon> Convert</ng-container>
+        </button>
+        <mat-menu #convertMenu="matMenu" xPosition="before" class="convert-menu">
+          <div class="menu-title" mat-menu-item disabled>Convert to</div>
+          @for (target of file.targets; track target.format) {
+            @if (choicesFor(target).length) {
+              <button
+                mat-menu-item
+                [matMenuTriggerFor]="choiceMenu"
+                [matMenuTriggerData]="{ target: target }"
+              >
+                {{ target.label }}
+              </button>
+            } @else {
+              <button mat-menu-item (click)="convert(target, null)">{{ target.label }}</button>
+            }
+          }
+        </mat-menu>
+        <mat-menu #choiceMenu="matMenu" class="convert-menu">
+          <ng-template matMenuContent let-target="target">
+            @for (choice of choicesFor(target); track choice.label) {
+              <button mat-menu-item (click)="convert(target, choice)">
+                <span class="choice-label">{{ choice.label }}</span>
+                @if (choice.hint) {
+                  <span class="choice-hint">{{ choice.hint }}</span>
+                }
+              </button>
+            }
+          </ng-template>
+        </mat-menu>
+      }
+    }
     <button
       matIconButton
       type="button"
