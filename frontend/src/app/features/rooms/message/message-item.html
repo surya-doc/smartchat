@@ -13,7 +13,7 @@
       [attr.aria-label]="'View ' + msg.senderUsername + '\'s profile'"
       tabindex="-1"
     >
-      <app-avatar [name]="msg.senderUsername" [url]="msg.senderAvatarUrl" />
+      <app-avatar [name]="msg.senderUsername" [url]="msg.senderAvatarUrl" [bot]="isBot()" />
       @if (online()) {
         <span class="online-dot" title="Online"></span>
       }
@@ -30,6 +30,9 @@
         <button type="button" class="sender" [class.me]="mine()" (click)="openProfile()">
           {{ msg.senderUsername }}
         </button>
+        @if (isBot()) {
+          <span class="ai-badge" matTooltip="AI assistant: answers can be wrong">AI</span>
+        }
         @if (msg.senderPremium) {
           <mat-icon class="premium-badge" matTooltip="Premium member" aria-label="Premium member"
             >workspace_premium</mat-icon
@@ -104,7 +107,9 @@
           </a>
         }
       }
-      @if (msg.content || msg.isEdited) {
+      @if (isBot()) {
+        <app-markdown class="content bot-answer" [text]="msg.content" />
+      } @else if (msg.content || msg.isEdited) {
         <p class="content">
           <span class="text">{{ msg.content }}</span>
           @if (msg.isEdited) {
@@ -147,6 +152,16 @@
       <button matIconButton (click)="reply.emit(msg)" matTooltip="Reply" aria-label="Reply">
         <mat-icon>reply</mat-icon>
       </button>
+      @if (isBot()) {
+        <button
+          matIconButton
+          (click)="copy()"
+          [matTooltip]="copied() ? 'Copied' : 'Copy answer'"
+          aria-label="Copy answer"
+        >
+          <mat-icon>{{ copied() ? 'check' : 'content_copy' }}</mat-icon>
+        </button>
+      }
       @if (mine()) {
         <button matIconButton (click)="startEdit()" matTooltip="Edit" aria-label="Edit message">
           <mat-icon>edit</mat-icon>

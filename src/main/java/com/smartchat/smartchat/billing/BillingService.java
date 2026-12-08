@@ -3,6 +3,7 @@ package com.smartchat.smartchat.billing;
 import com.smartchat.smartchat.config.AppProperties;
 import com.smartchat.smartchat.dto.billing.BillingOverviewResponse;
 import com.smartchat.smartchat.dto.billing.CheckoutResponse;
+import com.smartchat.smartchat.dto.billing.RazorpayCheckoutResponse;
 import com.smartchat.smartchat.dto.billing.PaymentResponse;
 import com.smartchat.smartchat.dto.billing.PlanResponse;
 import com.smartchat.smartchat.dto.billing.SimulatedCheckoutRequest.Outcome;
@@ -45,12 +46,16 @@ import java.util.UUID;
  *   <li>The provider calls {@link #handleWebhook} with a signed event. Only that marks the payment
  *       COMPLETED and extends Premium. It is idempotent, because providers redeliver events.</li>
  * </ol>
+ * Razorpay works a little differently: its checkout opens inside the app and hands back a signed
+ * payment id, which {@link RazorpayPayments} verifies with Razorpay before completing the payment.
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class BillingService {
 
+    /** Marks a payment whose provider checkout hasn't been created yet (the column is NOT NULL). */
+    private static final String PLACEHOLDER_SESSION_PREFIX = "pending_";
     /** A checkout started this recently and not finished is reused instead of creating another. */
     private static final Duration REUSE_PENDING_FOR = Duration.ofMinutes(30);
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH);
@@ -79,8 +84,9 @@ public class BillingService {
 
         var recent = paymentRepository.findFirstByUser_IdAndPlanAndStatusAndCreatedAtAfterOrderByIdDesc(
                 user.getId(), plan.name(), PaymentStatus.PENDING, now().minus(REUSE_PENDING_FOR));
-        if (recent.isPresent() && recent.get().getProvider() == gateway.provider() && recent.get().getCheckoutUrl() != null) {
-            return new CheckoutResponse(recent.get().getId(), recent.get().getCheckoutUrl());
+        if (recent.isPresent() && recent.get().getProvider() == gateway.provider()
+                && !recent.get().getCheckoutSessionId().startsWith(PLACEHOLDER_SESSION_PREFIX)) {
+            return checkoutResponse(recent.get(), user);
         }
 
         // Saved first so the gateway can use our payment id (Stripe: client_reference_id and the
@@ -91,14 +97,25 @@ public class BillingService {
                 .plan(plan.name())
                 .amountMinor(plan.amountMinor())
                 .currency(plan.currency())
-                .checkoutSessionId("pending_" + UUID.randomUUID())
+                .checkoutSessionId(PLACEHOLDER_SESSION_PREFIX + UUID.randomUUID())
                 .status(PaymentStatus.PENDING)
                 .build());
 
         CheckoutSession session = gateway.createCheckout(payment, user, plan);
         payment.setCheckoutSessionId(session.id());
         payment.setCheckoutUrl(session.url());
-        return new CheckoutResponse(payment.getId(), session.url());
+        return checkoutResponse(payment, user);
+    }
+
+    /** A hosted page to go to, or (Razorpay) the options to open its checkout inside the app. */
+    private CheckoutResponse checkoutResponse(Payment payment, User user) {
+        RazorpayCheckoutResponse razorpay = null;
+        if (payment.getProvider() == Payment.Provider.RAZORPAY) {
+            razorpay = new RazorpayCheckoutResponse(properties.billing().razorpay().keyId(), payment.getCheckoutSessionId(),
+                    payment.getAmountMinor(), payment.getCurrency(), "SmartChat",
+                    PremiumPlan.fromCode(payment.getPlan()).displayName(), user.getUsername(), user.getEmail());
+        }
+        return new CheckoutResponse(payment.getId(), payment.getCheckoutUrl(), razorpay);
     }
 
     @Transactional(readOnly = true)
@@ -200,13 +217,23 @@ public class BillingService {
             log.warn("Payment webhook for unknown checkout session {}", session.path("id").asString(""));
             return;
         }
+        completePayment(payment, session.path("amount_total").asLong(-1), session.path("currency").asString(""), null);
+    }
+
+    /**
+     * Marks a payment (locked by the caller) as paid and extends the user's Premium. Every
+     * provider ends up here. Does nothing if it's already completed (providers report a payment
+     * more than once), and fails the payment if the amount charged isn't what was ordered.
+     *
+     * @param amount   what the provider says was charged, in minor units, from its own records
+     * @param providerPaymentId the provider's payment id, if it has one separate from the session
+     */
+    public void completePayment(Payment payment, long amount, String currency, String providerPaymentId) {
         if (payment.getStatus() == PaymentStatus.COMPLETED) {
             return; // e.g. "completed" and "async_payment_succeeded" for the same session
         }
 
         // The amount comes from the provider's own record of what was charged; it must match the order.
-        long amount = session.path("amount_total").asLong(-1);
-        String currency = session.path("currency").asString("");
         if (amount != payment.getAmountMinor() || !currency.equalsIgnoreCase(payment.getCurrency())) {
             log.error("Payment {} amount mismatch: expected {} {}, got {} {}", payment.getId(),
                     payment.getAmountMinor(), payment.getCurrency(), amount, currency);
@@ -224,6 +251,7 @@ public class BillingService {
         user.setTier(User.UserTier.PREMIUM);
         user.setPremiumUntil(until);
         payment.setStatus(PaymentStatus.COMPLETED);
+        payment.setProviderPaymentId(providerPaymentId);
         payment.setPaidAt(now);
         payment.setPremiumFrom(from);
         payment.setPremiumUntil(until);
@@ -273,11 +301,13 @@ public class BillingService {
                 plan.durationDays(), List.of(
                         "Send files up to " + mb(files.premiumMaxUploadSize().toBytes()) + " (Free: "
                                 + mb(files.freeMaxUploadSize().toBytes()) + ")",
+                        "Ask SmartBot " + properties.assistant().premiumDailyMessages() + " questions a day (Free: "
+                                + properties.assistant().freeDailyMessages() + ")",
                         "Premium badge next to your name in every chat",
                         "Buy again any time to add another " + plan.durationDays() + " days"));
     }
 
-    private PaymentResponse toResponse(Payment payment) {
+    public PaymentResponse toResponse(Payment payment) {
         String planName = Arrays.stream(PremiumPlan.values())
                 .filter(plan -> plan.name().equals(payment.getPlan()))
                 .map(PremiumPlan::displayName)

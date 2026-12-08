@@ -128,7 +128,7 @@ class JwtGoogleTokenVerifierTest {
 
     private JwtGoogleTokenVerifier verifier(String clientId) {
         AppProperties properties = new AppProperties(null, null, null, null, null, null, null, null,
-                new AppProperties.Google(clientId), null);
+                new AppProperties.Google(clientId), null, null, null);
         return new JwtGoogleTokenVerifier(keys, properties, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 

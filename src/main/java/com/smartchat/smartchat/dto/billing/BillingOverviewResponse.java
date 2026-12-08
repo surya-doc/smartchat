@@ -6,7 +6,7 @@ import java.util.List;
 /**
  * Everything the Premium page needs in one call.
  *
- * @param provider SIMULATED or STRIPE
+ * @param provider SIMULATED, STRIPE or RAZORPAY
  * @param testMode true when no real money can move
  */
 public record BillingOverviewResponse(

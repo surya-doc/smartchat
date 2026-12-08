@@ -1,6 +1,8 @@
 package com.smartchat.smartchat.files;
 
 import com.smartchat.smartchat.exception.BadRequestException;
+import com.smartchat.smartchat.files.conversion.ExifOrientation;
+import com.smartchat.smartchat.files.conversion.ImageCodec;
 
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
@@ -12,6 +14,7 @@ import javax.imageio.stream.ImageOutputStream;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -19,7 +22,7 @@ import java.util.Iterator;
 import java.util.Optional;
 
 /**
- * Image helpers built on the JDK's ImageIO (reads PNG, JPEG and GIF; not WebP).
+ * Image helpers built on the JDK's ImageIO (PNG, JPEG, GIF, and WebP through the TwelveMonkeys plugin).
  *
  * <p>Avatars are always decoded and re-encoded rather than stored as uploaded. That shrinks them
  * to a small square, strips metadata such as the GPS location phones put in photos, and turns a
@@ -51,9 +54,13 @@ public final class ImageProcessor {
         }
     }
 
-    /** Center-crops to a square and scales down to at most {@link #AVATAR_SIZE} pixels. */
+    /**
+     * Center-crops to a square and scales down to at most {@link #AVATAR_SIZE} pixels. Phone photos
+     * are turned upright first (they store the rotation in EXIF, which ImageIO ignores).
+     */
     public static ProcessedImage toAvatar(InputStream input) throws IOException {
-        BufferedImage source = decode(input);
+        byte[] bytes = input.readAllBytes(); // avatars are small (avatar-max-upload-size)
+        BufferedImage source = ImageCodec.orient(decode(new ByteArrayInputStream(bytes)), ExifOrientation.read(bytes));
         int side = Math.min(source.getWidth(), source.getHeight());
         int x = (source.getWidth() - side) / 2;
         int y = (source.getHeight() - side) / 2;
@@ -80,7 +87,7 @@ public final class ImageProcessor {
         try (ImageInputStream stream = ImageIO.createImageInputStream(input)) {
             ImageReader reader = firstReader(stream);
             if (reader == null) {
-                throw new BadRequestException("Use a PNG, JPG or GIF image.");
+                throw new BadRequestException("Use a PNG, JPG, GIF or WebP image.");
             }
             try {
                 reader.setInput(stream, true, true);

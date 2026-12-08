@@ -1,8 +1,8 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { Attachment } from '../core/api/models';
-import { Composer, ComposerMessage } from './composer';
+import { Attachment, ConversionJob, ConversionTarget } from '../core/api/models';
+import { Composer, ComposerMessage, ConversionChoice, conversionChoices } from './composer';
 
 describe('Composer', () => {
   function setup() {
@@ -96,8 +96,10 @@ describe('Composer', () => {
       height: null,
     };
     http.expectOne('/api/files').flush(attachment);
+    http.expectOne('/api/files/42/conversions').flush([]); // nothing to convert to: no Convert button
     fixture.detectChanges();
     expect(el.querySelector('.file-size')?.textContent).toContain('ready to send');
+    expect(el.querySelector('button.convert')).toBeNull();
 
     el.querySelector<HTMLButtonElement>('button.send')!.click();
     expect(messages).toEqual([{ content: '', attachmentId: 42 }]);
@@ -135,5 +137,204 @@ describe('Composer', () => {
     el.querySelector<HTMLButtonElement>('button[aria-label="Remove page.html"]')!.click();
     fixture.detectChanges();
     expect(el.querySelector('.file-bar')).toBeNull();
+  });
+
+  describe('converting the attached file', () => {
+    const png: Attachment = {
+      id: 42,
+      name: 'photo.png',
+      contentType: 'image/png',
+      size: 2_400_000,
+      url: '/api/files/42?expires=1&signature=a',
+      image: true,
+      width: 400,
+      height: 300,
+    };
+    const jpg: Attachment = {
+      id: 43,
+      name: 'photo.jpg',
+      contentType: 'image/jpeg',
+      size: 380_000,
+      url: '/api/files/43?expires=1&signature=b',
+      image: true,
+      width: 200,
+      height: 150,
+    };
+    const imageTargets: ConversionTarget[] = [
+      { format: 'png', label: 'PNG image', resize: true, quality: false },
+      { format: 'jpg', label: 'JPEG image', resize: true, quality: true },
+      { format: 'pdf', label: 'PDF document', resize: true, quality: true },
+    ];
+    const toJpeg = imageTargets[1];
+    const smallFile = conversionChoices(toJpeg).find((c) => c.label === 'Small file')!;
+
+    function job(
+      status: ConversionJob['status'],
+      result: Attachment | null = null,
+      error: string | null = null,
+    ): ConversionJob {
+      return {
+        id: 7,
+        sourceFileId: 42,
+        target: 'jpg',
+        status,
+        result,
+        error,
+        createdAt: '2026-12-07T10:00:00',
+        finishedAt: null,
+      };
+    }
+
+    /** A composer with photo.png uploaded and its formats loaded. */
+    function uploaded(file = png, targets = imageTargets) {
+      const context = setup();
+      const http = TestBed.inject(HttpTestingController);
+      context.fixture.componentInstance.attach(
+        new File(['x'], file.name, { type: file.contentType }),
+      );
+      http.expectOne('/api/files').flush(file);
+      http.expectOne(`/api/files/${file.id}/conversions`).flush(targets);
+      context.fixture.detectChanges();
+      const convert = (target: ConversionTarget, choice: ConversionChoice | null) => {
+        (
+          context.fixture.componentInstance as unknown as {
+            convert(t: ConversionTarget, c: ConversionChoice | null): void;
+          }
+        ).convert(target, choice);
+        context.fixture.detectChanges();
+      };
+      return { ...context, http, convert };
+    }
+
+    it('lists the formats the server offers in the Convert menu', () => {
+      const { el, fixture } = uploaded();
+
+      el.querySelector<HTMLButtonElement>('button.convert')!.click();
+      fixture.detectChanges();
+
+      const items = [...document.querySelectorAll('.convert-menu .mat-mdc-menu-item')].map((i) =>
+        i.textContent?.trim(),
+      );
+      expect(items).toEqual(['Convert to', 'PNG image', 'JPEG image', 'PDF document']);
+    });
+
+    it('converts with the chosen preset, sends the result, and can undo', () => {
+      const { el, fixture, http, messages, convert } = uploaded();
+
+      convert(toJpeg, smallFile);
+      const start = http.expectOne({ method: 'POST', url: '/api/files/42/conversions' });
+      expect(start.request.body).toEqual({ target: 'jpg', maxDimension: 1280, quality: 'medium' });
+      start.flush(job('DONE', jpg));
+      fixture.detectChanges();
+
+      expect(el.querySelector('.file-name')?.textContent).toContain('photo.jpg');
+      expect(el.querySelector('.file-converted')?.textContent).toContain(
+        'Converted from photo.png (2.3 MB)',
+      );
+      el.querySelector<HTMLButtonElement>('button.send')!.click();
+      expect(messages.at(-1)).toEqual({ content: '', attachmentId: 43 });
+
+      el.querySelector<HTMLButtonElement>('button.undo-convert')!.click();
+      fixture.detectChanges();
+      expect(el.querySelector('.file-name')?.textContent).toContain('photo.png');
+      el.querySelector<HTMLButtonElement>('button.send')!.click();
+      expect(messages.at(-1)).toEqual({ content: '', attachmentId: 42 });
+      http.verify();
+    });
+
+    it("can't send while converting, and picks up the result when it's ready", () => {
+      vi.useFakeTimers();
+      try {
+        const { el, fixture, http, convert } = uploaded();
+        convert(toJpeg, null);
+        http.expectOne({ method: 'POST', url: '/api/files/42/conversions' }).flush(job('PENDING'));
+        fixture.detectChanges();
+
+        expect(el.querySelector('.file-size')?.textContent).toContain('Converting to JPEG image');
+        expect(el.querySelector<HTMLButtonElement>('button.send')!.disabled).toBe(true);
+
+        vi.advanceTimersByTime(1500); // no WebSocket in this test: the composer polls
+        http.expectOne('/api/conversions/7').flush(job('DONE', jpg));
+        fixture.detectChanges();
+
+        expect(el.querySelector('.file-name')?.textContent).toContain('photo.jpg');
+        expect(el.querySelector<HTMLButtonElement>('button.send')!.disabled).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('says why a conversion failed and still sends the original', () => {
+      const { el, fixture, http, messages, convert } = uploaded();
+
+      convert(toJpeg, null);
+      http
+        .expectOne({ method: 'POST', url: '/api/files/42/conversions' })
+        .flush(job('FAILED', null, 'This image is too large to convert (over 40 megapixels).'));
+      fixture.detectChanges();
+
+      expect(el.querySelector('.convert-error')?.textContent).toContain('too large to convert');
+      el.querySelector<HTMLButtonElement>('button.send')!.click();
+      expect(messages.at(-1)).toEqual({ content: '', attachmentId: 42 });
+    });
+
+    it('shows a refused start, e.g. too many conversions', () => {
+      const { el, fixture, http, convert } = uploaded();
+
+      convert(toJpeg, null);
+      http.expectOne({ method: 'POST', url: '/api/files/42/conversions' }).flush(
+        {
+          title: 'Too Many Requests',
+          status: 429,
+          detail: "You're converting files too fast. Please wait a moment.",
+        },
+        { status: 429, statusText: 'Too Many Requests' },
+      );
+      fixture.detectChanges();
+
+      expect(el.querySelector('.convert-error')?.textContent).toContain(
+        'converting files too fast',
+      );
+    });
+
+    it('converts formats without options in one click', () => {
+      const pdf: Attachment = {
+        ...png,
+        id: 50,
+        name: 'notes.pdf',
+        contentType: 'application/pdf',
+        image: false,
+      };
+      const { el, fixture, http } = uploaded(pdf, [
+        { format: 'png', label: 'PNG images (one per page)', resize: true, quality: false },
+        { format: 'txt', label: 'Text (extract the words)', resize: false, quality: false },
+      ]);
+
+      el.querySelector<HTMLButtonElement>('button.convert')!.click();
+      fixture.detectChanges();
+      const textItem = [
+        ...document.querySelectorAll<HTMLButtonElement>('.convert-menu .mat-mdc-menu-item'),
+      ].find((item) => item.textContent?.includes('Text'))!;
+      textItem.click();
+
+      const start = http.expectOne({ method: 'POST', url: '/api/files/50/conversions' });
+      expect(start.request.body).toEqual({ target: 'txt', maxDimension: null, quality: null });
+    });
+  });
+
+  it('offers size presets, and quality presets for JPEG-like formats', () => {
+    expect(
+      conversionChoices({ format: 'txt', label: 'Text', resize: false, quality: false }),
+    ).toEqual([]);
+    expect(
+      conversionChoices({ format: 'png', label: 'PNG', resize: true, quality: false }).map(
+        (c) => c.maxDimension,
+      ),
+    ).toEqual([null, 2048, 1280, 640]);
+    expect(
+      conversionChoices({ format: 'jpg', label: 'JPEG', resize: true, quality: true }).map(
+        (c) => c.quality,
+      ),
+    ).toEqual(['high', 'high', 'medium', 'low']);
   });
 });

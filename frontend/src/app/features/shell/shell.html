@@ -78,7 +78,32 @@
         </button>
       </div>
       <mat-nav-list class="room-list" aria-label="Direct messages">
-        @for (conversation of dms.conversations(); track conversation.userId) {
+        @if (assistant.info(); as bot) {
+          <a
+            mat-list-item
+            class="assistant-link"
+            [routerLink]="['/dm', bot.botUserId]"
+            routerLinkActive
+            #botLink="routerLinkActive"
+            [activated]="botLink.isActive"
+            [attr.aria-current]="botLink.isActive ? 'page' : null"
+          >
+            <span matListItemIcon class="avatar-wrap small" aria-hidden="true">
+              <app-avatar [name]="bot.botUsername" [url]="bot.botAvatarUrl" [bot]="true" />
+            </span>
+            <span matListItemTitle [class.has-unread]="dms.unreadFor(bot.botUserId) > 0">
+              SmartBot <span class="ai-badge">AI</span>
+            </span>
+            @if (dms.unreadFor(bot.botUserId); as count) {
+              <span matListItemMeta>
+                <span class="unread-badge" [attr.aria-label]="count + ' unread messages'">{{
+                  count > 99 ? '99+' : count
+                }}</span>
+              </span>
+            }
+          </a>
+        }
+        @for (conversation of peopleConversations(); track conversation.userId) {
           <a
             mat-list-item
             [routerLink]="['/dm', conversation.userId]"
@@ -105,7 +130,9 @@
             }
           </a>
         } @empty {
-          <p class="empty-rooms">No conversations yet.</p>
+          @if (!assistant.info()) {
+            <p class="empty-rooms">No conversations yet.</p>
+          }
         }
       </mat-nav-list>
     </div>

@@ -129,8 +129,21 @@
     color: var(--mat-sys-on-surface-variant);
   }
 
-  .file-error {
+  .file-error,
+  .convert-error {
     color: var(--mat-sys-error);
+  }
+
+  .file-converted {
+    color: var(--mat-sys-on-surface-variant);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .convert,
+  .undo-convert {
+    flex-shrink: 0;
   }
 }
 

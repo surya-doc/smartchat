@@ -98,6 +98,40 @@ app:
     stripe:
       secret-key: ${STRIPE_SECRET_KEY:}           # "sk_test_..."; empty = use the built-in simulated checkout
       api-base-url: https://api.stripe.com
+    # Razorpay test mode (free, no KYC): used instead of Stripe and the simulated checkout when the key is set.
+    razorpay:
+      key-id: ${RAZORPAY_KEY_ID:}                 # "rzp_test_..."
+      key-secret: ${RAZORPAY_KEY_SECRET:}
+      webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:} # optional; set when Razorpay can reach the backend (deployed)
+      api-base-url: https://api.razorpay.com
+  conversion:
+    threads: 2                     # conversions running at once per instance
+    queue-capacity: 50             # waiting beyond this is refused ("busy, try again")
+    max-active-per-user: 2
+    max-per-minute: 20             # per user
+    max-pixels: 40000000           # largest image decoded (40 megapixels)
+    max-pdf-pages: 20              # PDF -> images: first 20 pages
+    pdf-dpi: 110
+    max-text-pages: 300            # PDF -> text: first 300 pages
+    stale-after: 10m               # unfinished after this = lost (e.g. restart); marked failed
+  assistant:
+    # Any OpenAI-compatible chat API. Free options (see README, "AI assistant"):
+    #   Ollama on this machine: ASSISTANT_BASE_URL=http://localhost:11434/v1, ASSISTANT_MODEL=llama3.2:3b
+    #   Groq free tier:         ASSISTANT_BASE_URL=https://api.groq.com/openai/v1, ASSISTANT_API_KEY, ASSISTANT_MODEL
+    # Empty = not connected: SmartBot replies with these setup steps instead.
+    base-url: ${ASSISTANT_BASE_URL:}
+    api-key: ${ASSISTANT_API_KEY:}
+    model: ${ASSISTANT_MODEL:}
+    connect-timeout: 10s
+    reply-timeout: 120s            # a small model on a laptop CPU can be slow
+    max-reply-tokens: 4096         # reasoning models (gpt-oss, Qwen3) spend part of this thinking before they answer
+    temperature: 0.7
+    context-messages: 20           # recent messages sent along as context
+    context-chars: 12000           # ...trimmed to about this many characters (~3,000 tokens)
+    attachment-chars: 8000         # text read from an attached file or PDF
+    free-daily-messages: 20
+    premium-daily-messages: 100
+    concurrency: 2                 # answers written at once per instance
 
 logging:
   level:

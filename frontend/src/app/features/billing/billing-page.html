@@ -55,6 +55,9 @@
           Test mode: no real money is charged.
           @if (overview.provider === 'SIMULATED') {
             Payments go through a built-in test checkout that behaves like Stripe's.
+          } @else if (overview.provider === 'RAZORPAY') {
+            Razorpay test mode: pay with one of Razorpay's test cards, or choose Success on its test
+            bank page.
           } @else {
             Use Stripe's test card 4242 4242 4242 4242.
           }

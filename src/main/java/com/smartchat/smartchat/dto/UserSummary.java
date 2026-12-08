@@ -9,6 +9,7 @@ public record UserSummary(
         String avatarUrl,
         String bio,
         boolean premium,
-        LocalDateTime memberSince
+        LocalDateTime memberSince,
+        boolean bot
 ) {
 }

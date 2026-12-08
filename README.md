@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/surya-doc/smartchat/actions/workflows/ci.yml/badge.svg)](https://github.com/surya-doc/smartchat/actions/workflows/ci.yml)
 
-A real-time chat platform: public and private rooms, direct messages, file sharing, profiles, Google sign-in and a Premium plan, with replies, reactions, typing indicators, presence and notifications, built with **Spring Boot 4, STOMP over WebSocket, MySQL, Redis and Kafka** and an **Angular 22** web app.
+A real-time chat platform: public and private rooms, direct messages, file sharing with an in-chat file converter, an AI assistant, profiles, Google sign-in and a Premium plan, with replies, reactions, typing indicators, presence and notifications, built with **Spring Boot 4, STOMP over WebSocket, MySQL, Redis and Kafka** and an **Angular 22** web app.
 
 > 🚧 In active development. See the [roadmap](#roadmap) below.
 
@@ -11,7 +11,9 @@ A real-time chat platform: public and private rooms, direct messages, file shari
 - **Auth:** register/login with JWT, or **Sign in with Google** (the Google ID token is verified on the server against Google's published keys, then exchanged for the app's own JWT); every new user joins `#general`
 - **Profiles:** profile photo (cropped, resized and re-encoded on the server, which also strips photo metadata) and a short bio; click anyone's name to see their profile card
 - **File sharing:** send images, PDFs, Office documents, ZIP and text files in rooms and DMs; the type is detected from the file's bytes (not its name), files are served through short-lived signed URLs, and unsent or deleted files are cleaned up automatically
-- **Premium:** a ₹199 / 30-day plan with a bigger upload limit and a badge; checkout through Stripe, or through a built-in test checkout that sends Stripe-format signed webhooks when no Stripe key is set; webhooks are signature-checked and idempotent; full transaction history
+- **In-chat file converter:** attach a file, pick "Convert", send the result without leaving the chat. Images (PNG, JPG, GIF, WebP) to PNG, JPEG or PDF with size and quality presets; PDF to page images or plain text; CSV to JSON and back. Conversions run on a bounded worker pool, status is pushed over WebSocket, and decoding is capped so a small file can't exhaust memory (pixel limit, page limit, DPI scaled down for huge pages)
+- **AI assistant (SmartBot):** chat with an AI in a pinned DM. Answers stream in word by word, are rendered as Markdown, and can read text files and PDFs you attach. Questions go through the outbox to Kafka, so slow model calls never block a request, survive restarts and are answered exactly once. Works with any OpenAI-compatible API, including free ones: a local model with Ollama, or Groq's free tier. Per-user daily question limit (higher for Premium)
+- **Premium:** a ₹199 / 30-day plan with a bigger upload limit, more SmartBot questions and a badge. Pay with **Razorpay** (test mode: its real checkout, no money moves), Stripe, or a built-in test checkout when neither is configured. Razorpay results are signature-checked and confirmed with Razorpay's API before Premium starts; webhooks are signature-checked and idempotent; full transaction history
 - **Rooms:** public rooms (join instantly) and private rooms (invite links or admin-approved join requests)
 - **Messaging:** real-time room messages and DMs over STOMP; replies, edit, delete (room admins can moderate), emoji reactions, search, typing indicators and paged history in both rooms and DMs
 - **Presence:** online/offline from server-side WebSocket session events, shared across instances in Redis, correct across tabs, and self-healing if an instance crashes
@@ -34,7 +36,9 @@ A real-time chat platform: public and private rooms, direct messages, file shari
 | Real-time & state | Redis (Pub/Sub fan-out, presence, rate limiting, cache) |
 | Events | Kafka (transactional outbox, idempotent consumers, retries, DLT) |
 | Files | Pluggable `FileStorage` (local disk by default), HMAC-signed download URLs |
-| Payments | Stripe Checkout over its REST API, or the built-in simulated checkout; HMAC-SHA256 webhook signatures |
+| Payments | Razorpay Orders API + checkout.js, Stripe Checkout over its REST API, or the built-in simulated checkout; HMAC-SHA256 signatures |
+| File conversion | Apache PDFBox, JDK ImageIO with the TwelveMonkeys WebP plugin |
+| AI | Any OpenAI-compatible chat API over the JDK `HttpClient` with server-sent events (Ollama locally, or Groq's free tier); `marked` for Markdown in the browser |
 | Tests | JUnit 5, Mockito, Testcontainers, MockMvc; Vitest for the frontend |
 | CI | GitHub Actions |
 
@@ -83,7 +87,12 @@ cd frontend && npm test       # frontend unit tests
 | `FILES_SIGNING_SECRET` | Signs file download URLs, at least 32 bytes |
 | `GOOGLE_CLIENT_ID` | OAuth client id for "Sign in with Google"; leave empty to hide the button |
 | `BILLING_WEBHOOK_SECRET` | Payment webhook secret: Stripe's `whsec_...`, or any long random string for the simulated checkout |
-| `STRIPE_SECRET_KEY` | Optional `sk_test_...` key; without it payments use the built-in simulated checkout |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | Razorpay test keys (`rzp_test_...`); when set, payments use Razorpay's checkout |
+| `RAZORPAY_WEBHOOK_SECRET` | Optional: secret of a Razorpay webhook pointing at `/api/billing/razorpay/webhook` (deployed only) |
+| `STRIPE_SECRET_KEY` | Optional `sk_test_...` key; without it (and without Razorpay) payments use the built-in simulated checkout |
+| `ASSISTANT_BASE_URL` | OpenAI-compatible API for SmartBot, e.g. `http://localhost:11434/v1` (Ollama) or `https://api.groq.com/openai/v1`; empty = not connected |
+| `ASSISTANT_API_KEY` | API key for that service (not needed for Ollama) |
+| `ASSISTANT_MODEL` | Model name, e.g. `llama3.2:3b` for Ollama, or a model id from the Groq console |
 
 ### Turning on Google sign-in
 
@@ -93,7 +102,37 @@ cd frontend && npm test       # frontend unit tests
 
 ### Payments
 
-Without `STRIPE_SECRET_KEY`, "Upgrade to Premium" opens SmartChat's own test checkout page: no card details, no money. Paying there makes the server sign a Stripe-format `checkout.session.completed` event and run it through the same webhook code a real Stripe call uses. With a Stripe test key, checkout happens on Stripe's page and Stripe calls `POST /api/billing/webhook`.
+Three options, picked automatically:
+
+1. **Razorpay test mode** (recommended; free, no KYC, works in India). "Upgrade to Premium" opens Razorpay's real checkout over the page; no money moves.
+   1. Sign up at [dashboard.razorpay.com](https://dashboard.razorpay.com/signup), switch to **Test Mode**, and under **Account & Settings → API Keys** generate a test key.
+   2. Start the backend with `RAZORPAY_KEY_ID=rzp_test_...` and `RAZORPAY_KEY_SECRET=...`.
+   3. Pay with one of the test cards from Razorpay's docs, or pick Netbanking and click **Success** on the test bank page.
+
+   After paying, the app sends Razorpay's result to `POST /api/billing/razorpay/verify`; the server checks its signature, reads the payment from Razorpay's API (capturing it if needed) and only then starts Premium. Once deployed, also add a webhook in the Razorpay dashboard (URL `https://<backend>/api/billing/razorpay/webhook`, events `payment.captured` and `order.paid`) and set its secret as `RAZORPAY_WEBHOOK_SECRET`, so a payment still completes if the browser closes too early.
+2. **Stripe**, with `STRIPE_SECRET_KEY`: checkout on Stripe's page, completed by `POST /api/billing/webhook`. (New Stripe accounts are invite-only in India.)
+3. **Neither**: SmartChat's own test checkout page, no card details. Paying there makes the server sign a Stripe-format `checkout.session.completed` event and run it through the same webhook code a real Stripe call uses.
+
+### AI assistant (free)
+
+SmartBot works out of the box, but until it's connected to a model it only replies with these setup steps. Two free ways to connect it:
+
+**Option 1: Ollama, on your own computer** (no account, nothing leaves your machine; needs a few GB of free RAM)
+
+```bash
+docker compose --profile ai up -d ollama        # or install Ollama from ollama.com
+docker compose exec ollama ollama pull llama3.2:3b
+```
+Then start the backend with `ASSISTANT_BASE_URL=http://localhost:11434/v1` and `ASSISTANT_MODEL=llama3.2:3b`. Any model from the Ollama library works; small ones (1-4B) answer quickly on a laptop CPU.
+
+**Option 2: Groq's free tier** (hosted and fast; no credit card)
+
+1. Sign up at [console.groq.com](https://console.groq.com) and create an API key.
+2. Start the backend with `ASSISTANT_BASE_URL=https://api.groq.com/openai/v1`, `ASSISTANT_API_KEY=<your key>` and `ASSISTANT_MODEL=openai/gpt-oss-120b` (or another chat model your key can use; list them with `curl https://api.groq.com/openai/v1/models -H "Authorization: Bearer <your key>"`).
+
+The free tier has rate limits; when they're hit, SmartBot says so instead of failing. Other OpenAI-compatible services (OpenRouter, Google's Gemini OpenAI endpoint, LM Studio) work the same way.
+
+Each user can ask 20 questions a day (100 with Premium); `/clear` starts a fresh conversation and `/help` lists what SmartBot can do. Tune limits and context size under `app.assistant` in `application.yml`.
 
 ## API overview
 
@@ -112,6 +151,10 @@ Ready-to-run requests: [`docs/api-examples.http`](docs/api-examples.http) (VS Co
 | GET | `/api/users/search?q=` | Find other users by name (no emails) |
 | GET | `/api/users/{id}` | Another user's public profile: avatar, bio, Premium badge |
 | POST | `/api/files` | Upload a file to attach (multipart `file`); send its `id` as `attachmentId` |
+| GET | `/api/files/{id}/conversions` | What an unsent upload can be converted to (`format`, `label`, size/quality options) |
+| POST | `/api/files/{id}/conversions` | Start a conversion (`{ target, maxDimension?, quality? }`), returns 202 with the job |
+| GET | `/api/conversions/{id}` | A conversion job; once `DONE`, `result` is the new attachment to send |
+| GET | `/api/assistant` | SmartBot's user id, whether a model is connected, and today's questions left; ask it by sending a DM |
 | GET | `/api/files/{id}?expires=&signature=` | Download through a signed URL (no JWT needed) |
 | GET | `/api/billing` | Plans, Premium status and whether payments are in test mode |
 | POST | `/api/billing/checkout` | Start a checkout (`{ plan }`), returns the `checkoutUrl` |
@@ -119,6 +162,8 @@ Ready-to-run requests: [`docs/api-examples.http`](docs/api-examples.http) (VS Co
 | GET | `/api/billing/payments/{id}` | One payment (polled after returning from checkout) |
 | POST | `/api/billing/checkout/{sessionId}/simulate` | The test checkout's Pay / Cancel buttons |
 | POST | `/api/billing/webhook` | Payment provider webhook (signature-checked, idempotent) |
+| POST | `/api/billing/razorpay/verify` | Verify Razorpay's checkout result (`{ paymentId, razorpayPaymentId, razorpaySignature }`) and complete the payment |
+| POST | `/api/billing/razorpay/webhook` | Razorpay webhook (`X-Razorpay-Signature`, idempotent by `X-Razorpay-Event-Id`) |
 | GET | `/api/rooms` | Public rooms |
 | GET | `/api/rooms/mine` | Rooms I'm a member of, with my `role` (ADMIN or MEMBER) |
 | GET | `/api/rooms/unread` | Unread count per room for me (`{ roomId: count }`) |
@@ -162,6 +207,8 @@ Connect to `/ws` (SockJS) with header `Authorization: Bearer <jwt>` on CONNECT.
 | subscribe | `/user/queue/dm-typing` | `{ userId, username, typing }` from the person you're talking to |
 | subscribe | `/user/queue/notifications` | notifications |
 | subscribe | `/user/queue/unread` | `{ roomId, count }` whenever your unread count for a room changes |
+| subscribe | `/user/queue/conversions` | a conversion job whenever its status changes |
+| subscribe | `/user/queue/assistant` | `{ requestMessageId, text, done }` while SmartBot writes an answer |
 | subscribe | `/user/queue/errors` | `{ message }` when a frame is rejected |
 
 ## Roadmap
@@ -173,6 +220,10 @@ Connect to `/ws` (SockJS) with header `Authorization: Bearer <jwt>` on CONNECT.
 - [x] Live chat: WebSocket messages, typing, presence, live unread badges, notifications, replies, edits, deletes, reactions, search, history paging, direct messages, join-request approvals
 - [x] Direct messages on par with rooms: replies, edits, deletes, reactions, typing, search and paged history
 - [x] Profiles (photo and bio), file sharing in rooms and DMs, Google sign-in, Premium checkout with webhooks and transaction history
+- [x] In-chat file converter (images, PDF, CSV/JSON) and SmartBot, an AI assistant on free models (Ollama or Groq)
+- [x] Razorpay test-mode checkout for Premium
+- [ ] Office documents to PDF in the converter (LibreOffice in its own container, e.g. Gotenberg)
+- [ ] SmartBot in rooms (`@smartbot`), "summarize what I missed", suggested replies
 - [ ] Deployment with a live demo, architecture diagram and API docs (OpenAPI)
 
 ## Contributing

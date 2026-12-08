@@ -74,7 +74,7 @@ class FileUrlSignerTest {
     private static FileUrlSigner signer(String secret, Instant now) {
         AppProperties.Files files = new AppProperties.Files("unused", secret, Duration.ofHours(1),
                 DataSize.ofMegabytes(5), DataSize.ofMegabytes(25), DataSize.ofMegabytes(5), Duration.ofHours(24), 3_600_000);
-        AppProperties properties = new AppProperties(null, null, null, null, null, null, null, files, null, null);
+        AppProperties properties = new AppProperties(null, null, null, null, null, null, null, files, null, null, null, null);
         return new FileUrlSigner(properties, Clock.fixed(now, ZoneOffset.UTC));
     }
 }
