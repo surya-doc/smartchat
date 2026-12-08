@@ -1,5 +1,6 @@
 package com.smartchat.smartchat.dto.chat;
 
+import com.smartchat.smartchat.dto.AttachmentResponse;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -16,6 +17,8 @@ public class DirectMessageResponse {
     private Long id;
     private Long senderId;
     private String senderUsername;
+    private String senderAvatarUrl;            // signed URL, null without an avatar
+    private Boolean senderPremium;
     private Long receiverId;
     private String receiverUsername;
     private String content;
@@ -27,4 +30,5 @@ public class DirectMessageResponse {
     private String replyToContent;             // preview of the replied message
     private String replyToSenderUsername;
     private Map<String, Long> reactions;       // e.g. {"👍": 1, "❤️": 2}
+    private AttachmentResponse attachment;     // a file sent with the message, if any
 }

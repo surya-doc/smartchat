@@ -11,6 +11,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { safeReturnUrl } from '../../core/auth/return-url';
 import { applyServerErrors } from '../../core/http/form-errors';
 
+import { GoogleSignIn } from './google-sign-in';
 @Component({
   selector: 'app-register-page',
   imports: [
@@ -21,6 +22,7 @@ import { applyServerErrors } from '../../core/http/form-errors';
     MatIconModule,
     MatInputModule,
     MatProgressSpinnerModule,
+    GoogleSignIn,
   ],
   templateUrl: './register-page.html',
 })

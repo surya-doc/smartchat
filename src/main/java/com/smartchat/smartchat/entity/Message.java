@@ -32,6 +32,11 @@ public class Message {
     @JoinColumn(name = "reply_to_id")
     private Message replyTo;
 
+    /** An uploaded file sent with the message (content may then be empty). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "attachment_id")
+    private StoredFile attachment;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     @Builder.Default

@@ -57,6 +57,8 @@
       </button>
     </form>
 
+    <app-google-sign-in [returnUrl]="returnUrl()" (error)="serverError.set($event)" />
+
     <p class="auth-switch">
       New to SmartChat?
       <a routerLink="/register" [queryParams]="{ returnUrl: returnUrl() }">Create an account</a>

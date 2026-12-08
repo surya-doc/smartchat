@@ -3,7 +3,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, map } from 'rxjs';
 import { apiUrl } from '../api/api-url';
-import { AuthResponse, LoginRequest, RegisterRequest } from '../api/models';
+import { AuthProviders, AuthResponse, LoginRequest, RegisterRequest } from '../api/models';
 import { skipErrorToast } from '../http/http-context';
 import { jwtExpiryMs } from './jwt';
 
@@ -50,6 +50,18 @@ export class AuthService {
     return this.http
       .post<AuthResponse>(`${this.baseUrl}/register`, request, { context: skipErrorToast() })
       .pipe(map((response) => this.startSession(response)));
+  }
+
+  /** Signs in with the ID token ("credential") from Google's button; the server returns our own JWT. */
+  loginWithGoogle(credential: string): Observable<void> {
+    return this.http
+      .post<AuthResponse>(`${this.baseUrl}/google`, { credential }, { context: skipErrorToast() })
+      .pipe(map((response) => this.startSession(response)));
+  }
+
+  /** Which sign-in options the server has turned on. */
+  providers(): Observable<AuthProviders> {
+    return this.http.get<AuthProviders>(`${this.baseUrl}/providers`, { context: skipErrorToast() });
   }
 
   /** The token to send, or null when logged out or expired. */

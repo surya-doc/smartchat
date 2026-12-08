@@ -36,8 +36,19 @@ export class DmApi {
     });
   }
 
-  send(receiverId: number, content: string, replyToId?: number): Observable<DirectMessage> {
-    return this.http.post<DirectMessage>(this.baseUrl, { receiverId, content, replyToId });
+  /** Text, a file (`attachmentId` from FilesApi.upload), or both. */
+  send(
+    receiverId: number,
+    content: string,
+    replyToId?: number | null,
+    attachmentId?: number | null,
+  ): Observable<DirectMessage> {
+    return this.http.post<DirectMessage>(this.baseUrl, {
+      receiverId,
+      content,
+      replyToId: replyToId ?? null,
+      attachmentId: attachmentId ?? null,
+    });
   }
 
   markRead(userId: number): Observable<void> {

@@ -9,7 +9,65 @@
     </button>
   </div>
 }
-<form class="composer" [class.has-reply]="replyTo()" (submit)="onSubmit($event)">
+@if (pending(); as file) {
+  <div class="file-bar" [class.has-error]="file.error" [class.has-reply]="replyTo()">
+    @if (file.previewUrl) {
+      <img class="file-preview" [src]="file.previewUrl" alt="" />
+    } @else {
+      <mat-icon class="file-type" aria-hidden="true">{{ fileIcon(file.type) }}</mat-icon>
+    }
+    <div class="file-info">
+      <span class="file-name">{{ file.name }}</span>
+      @if (file.error) {
+        <span class="file-error" role="alert">{{ file.error }}</span>
+      } @else if (!file.attachment) {
+        <mat-progress-bar
+          [mode]="file.progress < 100 ? 'determinate' : 'indeterminate'"
+          [value]="file.progress"
+          [attr.aria-label]="'Uploading ' + file.name"
+        />
+      } @else {
+        <span class="file-size">{{ formatBytes(file.size) }} · ready to send</span>
+      }
+    </div>
+    <button
+      matIconButton
+      type="button"
+      (click)="removeFile()"
+      [attr.aria-label]="'Remove ' + file.name"
+    >
+      <mat-icon>close</mat-icon>
+    </button>
+  </div>
+}
+<form
+  class="composer"
+  [class.has-reply]="replyTo() || pending()"
+  [class.dragging]="dragging()"
+  (submit)="onSubmit($event)"
+  (dragover)="onDragOver($event)"
+  (dragleave)="dragging.set(false)"
+  (drop)="onDrop($event)"
+>
+  <input
+    #fileInput
+    type="file"
+    class="hidden-input"
+    [accept]="accepted"
+    (change)="onFileChosen($event)"
+    tabindex="-1"
+    aria-hidden="true"
+  />
+  <button
+    matIconButton
+    type="button"
+    class="attach"
+    (click)="chooseFile()"
+    matTooltip="Attach a file"
+    aria-label="Attach a file"
+  >
+    <mat-icon>attach_file</mat-icon>
+  </button>
   <textarea
     #box
     [formControl]="draft"
@@ -17,9 +75,10 @@
     cdkAutosizeMinRows="1"
     cdkAutosizeMaxRows="8"
     [attr.maxlength]="maxLength"
-    [placeholder]="placeholder()"
+    [placeholder]="pending()?.attachment ? 'Add a caption (optional)' : placeholder()"
     aria-label="Message"
     (keydown)="onKeydown($event)"
+    (paste)="onPaste($event)"
   ></textarea>
   @if (draft.value.length > maxLength - 200) {
     <span class="char-count">{{ maxLength - draft.value.length }}</span>
@@ -28,7 +87,7 @@
     matIconButton
     type="submit"
     class="send"
-    [disabled]="sending() || !draft.value.trim()"
+    [disabled]="!canSend()"
     aria-label="Send message"
   >
     <mat-icon>send</mat-icon>

@@ -9,6 +9,7 @@ import java.time.LocalDateTime;
 public record ConversationResponse(
         Long userId,
         String username,
+        String avatarUrl,
         Long lastMessageId,
         String lastMessage,
         LocalDateTime lastSentAt,

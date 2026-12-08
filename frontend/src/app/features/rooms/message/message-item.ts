@@ -18,7 +18,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ChatMessage } from '../../../core/api/models';
-import { avatarHue, initials } from '../../../core/ui/avatar';
+import { fileIcon, fileUrl, formatBytes } from '../../../core/ui/files';
+import { UserAvatar } from '../../../shared/user-avatar';
 import { MessageItem as Item } from '../message-list';
 
 export const QUICK_REACTIONS = ['👍', '❤️', '😂', '🎉', '😮', '😢'];
@@ -40,6 +41,7 @@ const MAX_MESSAGE_LENGTH = 4000;
     MatIconModule,
     MatMenuModule,
     MatTooltipModule,
+    UserAvatar,
   ],
   templateUrl: './message-item.html',
   styleUrl: './message-item.scss',
@@ -56,6 +58,8 @@ export class MessageItemComponent {
   readonly react = output<{ message: ChatMessage; emoji: string }>();
   readonly edit = output<{ message: ChatMessage; content: string }>();
   readonly remove = output<ChatMessage>();
+  /** The sender's name or avatar was clicked: show their profile. */
+  readonly viewProfile = output<number>();
 
   protected readonly message = computed(() => this.item().message);
   protected readonly mine = computed(() => this.message().senderUsername === this.me());
@@ -69,8 +73,29 @@ export class MessageItemComponent {
   private readonly editBox = viewChild<ElementRef<HTMLTextAreaElement>>('editBox');
 
   protected readonly quickReactions = QUICK_REACTIONS;
-  protected readonly initials = initials;
-  protected readonly avatarHue = avatarHue;
+  protected readonly fileUrl = fileUrl;
+  protected readonly fileIcon = fileIcon;
+  protected readonly formatBytes = formatBytes;
+
+  /** Shown inline at most 320 x 240, keeping the aspect ratio, so the list doesn't jump while it loads. */
+  protected readonly imageSize = computed(() => {
+    const attachment = this.message().attachment;
+    if (!attachment?.width || !attachment.height) {
+      return null;
+    }
+    const scale = Math.min(1, 320 / attachment.width, 240 / attachment.height);
+    return {
+      width: Math.round(attachment.width * scale),
+      height: Math.round(attachment.height * scale),
+    };
+  });
+
+  protected openProfile(): void {
+    const senderId = this.message().senderId;
+    if (senderId) {
+      this.viewProfile.emit(senderId);
+    }
+  }
 
   protected startEdit(): void {
     this.editDraft.setValue(this.message().content);

@@ -1,6 +1,7 @@
 package com.smartchat.smartchat;
 
 import com.jayway.jsonpath.JsonPath;
+import com.smartchat.smartchat.security.google.GoogleTokenVerifier;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -8,6 +9,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.UUID;
@@ -31,6 +33,13 @@ public abstract class IntegrationTestBase {
 
     @Autowired
     protected MockMvc mockMvc;
+
+    /**
+     * Google is never called from tests: Google sign-in tests stub this. Declared here (not in one
+     * test class) so every test class keeps sharing one application context and one set of containers.
+     */
+    @MockitoBean
+    protected GoogleTokenVerifier googleTokenVerifier;
 
     protected TestUser registerUser() throws Exception {
         String username = "user_" + UUID.randomUUID().toString().substring(0, 8);
@@ -60,6 +69,13 @@ public abstract class IntegrationTestBase {
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
 
+        return ((Number) JsonPath.read(json, "$.id")).longValue();
+    }
+
+    protected long userId(TestUser user) throws Exception {
+        String json = mockMvc.perform(get("/api/users/me").header(HttpHeaders.AUTHORIZATION, user.bearer()))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
         return ((Number) JsonPath.read(json, "$.id")).longValue();
     }
 

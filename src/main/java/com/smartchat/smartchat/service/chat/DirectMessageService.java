@@ -7,11 +7,13 @@ import com.smartchat.smartchat.dto.chat.DmTypingEvent;
 import com.smartchat.smartchat.entity.DirectMessage;
 import com.smartchat.smartchat.entity.DirectMessageReaction;
 import com.smartchat.smartchat.entity.Notification;
+import com.smartchat.smartchat.entity.StoredFile;
 import com.smartchat.smartchat.entity.User;
 import com.smartchat.smartchat.event.UserQueueEvent;
 import com.smartchat.smartchat.exception.BadRequestException;
 import com.smartchat.smartchat.exception.ForbiddenException;
 import com.smartchat.smartchat.exception.ResourceNotFoundException;
+import com.smartchat.smartchat.files.FileService;
 import com.smartchat.smartchat.repository.DirectMessageReactionRepository;
 import com.smartchat.smartchat.repository.DirectMessageRepository;
 import com.smartchat.smartchat.repository.DirectMessageRepository.UnreadBySender;
@@ -50,6 +52,7 @@ public class DirectMessageService {
     private final UserService userService;
     private final NotificationService notificationService;
     private final RateLimiter rateLimiter;
+    private final FileService fileService;
     private final ApplicationEventPublisher eventPublisher;
     private final WebSocketPublisher publisher;
 
@@ -69,10 +72,15 @@ public class DirectMessageService {
             throw new BadRequestException("You can't send a message to yourself.");
         }
 
+        StoredFile attachment = request.attachmentId() == null
+                ? null
+                : fileService.claimAttachment(request.attachmentId(), sender);
+
         DirectMessage.DirectMessageBuilder builder = DirectMessage.builder()
                 .sender(sender)
                 .receiver(receiver)
-                .content(ContentRules.requireContent(request.content()));
+                .attachment(attachment)
+                .content(ContentRules.requireContentOrAttachment(request.content(), attachment != null));
 
         if (request.replyToId() != null) {
             DirectMessage replyTo = getMessageEntity(request.replyToId());
@@ -90,7 +98,7 @@ public class DirectMessageService {
         eventPublisher.publishEvent(new UserQueueEvent(sender.getEmail(), WebSocketPublisher.QUEUE_DM, response));
 
         notificationService.notify(receiver, Notification.NotificationType.DIRECT_MESSAGE,
-                sender.getUsername() + " sent you a message.", sender.getId());
+                sender.getUsername() + (attachment == null ? " sent you a message." : " sent you a file."), sender.getId());
         return response;
     }
 
@@ -131,8 +139,9 @@ public class DirectMessageService {
                 .map(latest -> {
                     boolean fromMe = latest.getSender().getId().equals(me.getId());
                     User other = fromMe ? latest.getReceiver() : latest.getSender();
-                    return new ConversationResponse(other.getId(), other.getUsername(), latest.getId(),
-                            latest.getContent(), latest.getSentAt(), fromMe, unread.getOrDefault(other.getId(), 0L));
+                    return new ConversationResponse(other.getId(), other.getUsername(), userService.avatarUrl(other),
+                            latest.getId(), MessageService.previewOf(latest.getContent(), latest.getAttachment()),
+                            latest.getSentAt(), fromMe, unread.getOrDefault(other.getId(), 0L));
                 })
                 .toList();
     }
@@ -174,6 +183,7 @@ public class DirectMessageService {
 
         message.setIsDeleted(true);
         message.setContent(DELETED_PLACEHOLDER);
+        message.setAttachment(null); // the file is now unreferenced, so the cleanup job deletes it
         return publishChange(message);
     }
 
@@ -280,6 +290,8 @@ public class DirectMessageService {
                 .id(dm.getId())
                 .senderId(dm.getSender().getId())
                 .senderUsername(dm.getSender().getUsername())
+                .senderAvatarUrl(userService.avatarUrl(dm.getSender()))
+                .senderPremium(userService.isPremium(dm.getSender()))
                 .receiverId(dm.getReceiver().getId())
                 .receiverUsername(dm.getReceiver().getUsername())
                 .content(dm.getContent())
@@ -289,10 +301,14 @@ public class DirectMessageService {
                 .isDeleted(dm.getIsDeleted())
                 .reactions(reactions);
 
+        if (dm.getAttachment() != null) {
+            builder.attachment(fileService.toAttachment(dm.getAttachment()));
+        }
+
         DirectMessage replyTo = dm.getReplyTo();
         if (replyTo != null) {
             builder.replyToId(replyTo.getId())
-                    .replyToContent(replyTo.getContent())
+                    .replyToContent(MessageService.previewOf(replyTo.getContent(), replyTo.getAttachment()))
                     .replyToSenderUsername(replyTo.getSender().getUsername());
         }
         return builder.build();

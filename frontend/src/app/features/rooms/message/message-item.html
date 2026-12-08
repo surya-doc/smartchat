@@ -6,14 +6,18 @@
   tabindex="0"
 >
   @if (item().showHeader) {
-    <span class="avatar-wrap" aria-hidden="true">
-      <span class="avatar" [style.--hue]="avatarHue(msg.senderUsername)">{{
-        initials(msg.senderUsername)
-      }}</span>
+    <button
+      type="button"
+      class="avatar-wrap avatar-button"
+      (click)="openProfile()"
+      [attr.aria-label]="'View ' + msg.senderUsername + '\'s profile'"
+      tabindex="-1"
+    >
+      <app-avatar [name]="msg.senderUsername" [url]="msg.senderAvatarUrl" />
       @if (online()) {
         <span class="online-dot" title="Online"></span>
       }
-    </span>
+    </button>
   } @else {
     <time class="side-time" [attr.datetime]="msg.sentAt">{{
       item().sentAt | date: 'shortTime'
@@ -23,7 +27,14 @@
   <div class="message-body">
     @if (item().showHeader) {
       <div class="message-meta">
-        <span class="sender" [class.me]="mine()">{{ msg.senderUsername }}</span>
+        <button type="button" class="sender" [class.me]="mine()" (click)="openProfile()">
+          {{ msg.senderUsername }}
+        </button>
+        @if (msg.senderPremium) {
+          <mat-icon class="premium-badge" matTooltip="Premium member" aria-label="Premium member"
+            >workspace_premium</mat-icon
+          >
+        }
         <time [attr.datetime]="msg.sentAt">{{ item().sentAt | date: 'shortTime' }}</time>
       </div>
     }
@@ -63,12 +74,44 @@
     } @else if (msg.isDeleted) {
       <p class="content deleted">This message was deleted.</p>
     } @else {
-      <p class="content">
-        <span class="text">{{ msg.content }}</span>
-        @if (msg.isEdited) {
-          <span class="edited">(edited)</span>
+      @if (msg.attachment; as file) {
+        @if (file.image) {
+          <a
+            class="attachment-image"
+            [href]="fileUrl(file.url)"
+            target="_blank"
+            rel="noopener"
+            [attr.aria-label]="'Open image ' + file.name"
+          >
+            <img
+              [src]="fileUrl(file.url)"
+              [alt]="file.name"
+              loading="lazy"
+              [attr.width]="imageSize()?.width"
+              [attr.height]="imageSize()?.height"
+            />
+          </a>
+        } @else {
+          <a class="attachment-file" [href]="fileUrl(file.url)" [attr.download]="file.name">
+            <mat-icon class="file-type" aria-hidden="true">{{
+              fileIcon(file.contentType)
+            }}</mat-icon>
+            <span class="file-text">
+              <span class="file-name">{{ file.name }}</span>
+              <span class="file-size">{{ formatBytes(file.size) }}</span>
+            </span>
+            <mat-icon class="download" aria-hidden="true">download</mat-icon>
+          </a>
         }
-      </p>
+      }
+      @if (msg.content || msg.isEdited) {
+        <p class="content">
+          <span class="text">{{ msg.content }}</span>
+          @if (msg.isEdited) {
+            <span class="edited">(edited)</span>
+          }
+        </p>
+      }
     }
 
     @if (msg.reactions; as reactions) {

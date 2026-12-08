@@ -68,10 +68,17 @@ export class RoomsApi {
     });
   }
 
-  postMessage(roomId: number, content: string, replyToId?: number | null): Observable<ChatMessage> {
+  /** Text, a file (`attachmentId` from FilesApi.upload), or both. */
+  postMessage(
+    roomId: number,
+    content: string,
+    replyToId?: number | null,
+    attachmentId?: number | null,
+  ): Observable<ChatMessage> {
     return this.http.post<ChatMessage>(`${this.baseUrl}/${roomId}/messages`, {
       content,
       replyToId: replyToId ?? null,
+      attachmentId: attachmentId ?? null,
     });
   }
 

@@ -174,6 +174,82 @@ Authorization: Bearer {{bobToken}}
 DELETE {{baseUrl}}/api/dm/messages/{{aliceDm.response.body.$.id}}
 Authorization: Bearer {{aliceToken}}
 
+### 13m. Alice updates her bio
+PUT {{baseUrl}}/api/users/me
+Authorization: Bearer {{aliceToken}}
+Content-Type: application/json
+
+{
+  "bio": "Backend dev. Coffee, Kafka and cricket."
+}
+
+### 13n. Alice uploads a profile photo (point the path at any PNG/JPG on your machine)
+POST {{baseUrl}}/api/users/me/avatar
+Authorization: Bearer {{aliceToken}}
+Content-Type: multipart/form-data; boundary=boundary
+
+--boundary
+Content-Disposition: form-data; name="file"; filename="me.jpg"
+Content-Type: image/jpeg
+
+< ./sample-avatar.jpg
+--boundary--
+
+### 13o. Alice uploads a file to send (any PDF works), then sends it to Bob below
+# @name upload
+POST {{baseUrl}}/api/files
+Authorization: Bearer {{aliceToken}}
+Content-Type: multipart/form-data; boundary=boundary
+
+--boundary
+Content-Disposition: form-data; name="file"; filename="notes.txt"
+Content-Type: text/plain
+
+Meeting notes: ship the file sharing feature.
+--boundary--
+
+### 13p. Alice sends the uploaded file to Bob as a DM (content is optional with an attachment)
+POST {{baseUrl}}/api/dm
+Authorization: Bearer {{aliceToken}}
+Content-Type: application/json
+
+{
+  "receiverId": {{meBob.response.body.$.id}},
+  "content": "Here are the notes",
+  "attachmentId": {{upload.response.body.$.id}}
+}
+
+### 13q. Download it through its signed URL: no Authorization header needed
+GET {{baseUrl}}{{upload.response.body.$.url}}
+
+### 13r. Premium: plans, status and test mode
+GET {{baseUrl}}/api/billing
+Authorization: Bearer {{aliceToken}}
+
+### 13s. Start a Premium checkout (opens the simulated checkout when no Stripe key is set)
+# @name checkout
+POST {{baseUrl}}/api/billing/checkout
+Authorization: Bearer {{aliceToken}}
+Content-Type: application/json
+
+{
+  "plan": "PREMIUM_MONTH"
+}
+
+### 13t. Alice's transaction history
+GET {{baseUrl}}/api/billing/payments
+Authorization: Bearer {{aliceToken}}
+
+### 13u. A webhook without a valid Stripe-Signature header is rejected with 400
+POST {{baseUrl}}/api/billing/webhook
+Content-Type: application/json
+Stripe-Signature: t=1,v1=forged
+
+{"id": "evt_forged", "type": "checkout.session.completed", "data": {"object": {"id": "cs_x"}}}
+
+### 13v. Which sign-in options are on (googleClientId is null until GOOGLE_CLIENT_ID is set)
+GET {{baseUrl}}/api/auth/providers
+
 ### 14. Bob's unread notifications
 GET {{baseUrl}}/api/notifications/unread
 Authorization: Bearer {{bobToken}}

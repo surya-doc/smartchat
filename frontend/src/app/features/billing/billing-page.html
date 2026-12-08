@@ -1,0 +1,167 @@
+<div class="settings-page">
+  <h1>Premium &amp; payments</h1>
+
+  @switch (returnState().status) {
+    @case ('confirming') {
+      <p class="banner banner-info" role="status">
+        <mat-spinner diameter="18" aria-hidden="true" /> Confirming your payment…
+      </p>
+    }
+    @case ('paid') {
+      <p class="banner banner-success" role="status">
+        <mat-icon>check_circle</mat-icon>
+        <span class="banner-text">
+          Payment received. Premium is active until
+          {{ paidPayment()?.premiumUntil | date: 'd MMMM yyyy' }}.
+        </span>
+        <button matIconButton (click)="dismissReturn()" aria-label="Dismiss">
+          <mat-icon>close</mat-icon>
+        </button>
+      </p>
+    }
+    @case ('failed') {
+      <p class="banner banner-error" role="alert">
+        <mat-icon>error</mat-icon>
+        <span class="banner-text">The payment didn't go through. You weren't charged.</span>
+        <button matIconButton (click)="dismissReturn()" aria-label="Dismiss">
+          <mat-icon>close</mat-icon>
+        </button>
+      </p>
+    }
+    @case ('cancelled') {
+      <p class="banner banner-info" role="status">
+        <mat-icon>info</mat-icon>
+        <span class="banner-text">Checkout cancelled. You weren't charged.</span>
+        <button matIconButton (click)="dismissReturn()" aria-label="Dismiss">
+          <mat-icon>close</mat-icon>
+        </button>
+      </p>
+    }
+    @case ('slow') {
+      <p class="banner banner-info" role="status">
+        <mat-icon>schedule</mat-icon>
+        <span class="banner-text">
+          We're still waiting for the payment confirmation. It shows up below as soon as it arrives.
+        </span>
+      </p>
+    }
+  }
+
+  @if (overview(); as overview) {
+    @if (overview.testMode) {
+      <p class="banner banner-info test-mode" role="note">
+        <mat-icon>science</mat-icon>
+        <span class="banner-text">
+          Test mode: no real money is charged.
+          @if (overview.provider === 'SIMULATED') {
+            Payments go through a built-in test checkout that behaves like Stripe's.
+          } @else {
+            Use Stripe's test card 4242 4242 4242 4242.
+          }
+        </span>
+      </p>
+    }
+
+    <section class="settings-card status-card" [class.premium]="overview.premium">
+      <mat-icon class="status-icon" aria-hidden="true">{{
+        overview.premium ? 'workspace_premium' : 'person'
+      }}</mat-icon>
+      <div>
+        <h2>{{ overview.premium ? "You're on Premium" : "You're on the Free plan" }}</h2>
+        <p class="muted">
+          @if (overview.premium && overview.premiumUntil) {
+            Premium is active until {{ overview.premiumUntil | date: 'd MMMM yyyy' }}. Buying again
+            adds the days on top.
+          } @else {
+            Upgrade for bigger files and a Premium badge next to your name.
+          }
+        </p>
+      </div>
+    </section>
+
+    @for (plan of overview.plans; track plan.code) {
+      <section class="settings-card plan">
+        <div class="plan-head">
+          <div>
+            <h2>{{ plan.name }}</h2>
+            <p class="price">
+              {{ formatMoney(plan.amountMinor, plan.currency) }}
+              <span class="muted">for {{ plan.durationDays }} days · one-time payment</span>
+            </p>
+          </div>
+          <button
+            matButton="filled"
+            (click)="checkout(plan)"
+            [disabled]="startingCheckout() !== null"
+          >
+            @if (startingCheckout() === plan.code) {
+              <mat-spinner diameter="18" aria-label="Opening checkout" />
+            } @else {
+              <mat-icon>workspace_premium</mat-icon>
+            }
+            {{ overview.premium ? 'Add ' + plan.durationDays + ' days' : 'Upgrade to Premium' }}
+          </button>
+        </div>
+        <ul class="perks">
+          @for (perk of plan.perks; track perk) {
+            <li><mat-icon aria-hidden="true">check</mat-icon> {{ perk }}</li>
+          }
+        </ul>
+      </section>
+    }
+  } @else {
+    <div class="center loading"><mat-spinner diameter="40" aria-label="Loading" /></div>
+  }
+
+  <section class="settings-card">
+    <h2>Transaction history</h2>
+    @if (history(); as payments) {
+      @if (payments.length) {
+        <div class="table-wrap">
+          <table class="payments">
+            <thead>
+              <tr>
+                <th scope="col">Date</th>
+                <th scope="col">Description</th>
+                <th scope="col" class="amount">Amount</th>
+                <th scope="col">Status</th>
+                <th scope="col">Premium period</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (payment of payments; track payment.id) {
+                <tr>
+                  <td>{{ payment.createdAt | date: 'd MMM yyyy, h:mm a' }}</td>
+                  <td>
+                    {{ payment.planName }}
+                    <span class="reference" [matTooltip]="payment.reference"
+                      >#{{ payment.id }}</span
+                    >
+                  </td>
+                  <td class="amount">{{ formatMoney(payment.amountMinor, payment.currency) }}</td>
+                  <td>
+                    <span [class]="'status status-' + payment.status.toLowerCase()">{{
+                      statusLabel(payment)
+                    }}</span>
+                  </td>
+                  <td>
+                    @if (payment.premiumFrom && payment.premiumUntil) {
+                      {{ payment.premiumFrom | date: 'd MMM' }} –
+                      {{ payment.premiumUntil | date: 'd MMM yyyy' }}
+                    } @else {
+                      <span class="muted">—</span>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p class="muted">No payments yet.</p>
+      }
+    } @else {
+      <mat-spinner diameter="24" aria-label="Loading payments" />
+    }
+  </section>
+</div>

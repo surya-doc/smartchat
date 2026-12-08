@@ -44,6 +44,7 @@ public class Notification {
         JOIN_REJECTED,         // user gets this when request is rejected
         ROOM_INVITE,           // user gets this when invited to private room
         MESSAGE_REACTION,      // user gets this when someone reacts to their message
-        DIRECT_MESSAGE         // user gets this when they receive a DM
+        DIRECT_MESSAGE,        // user gets this when they receive a DM
+        PAYMENT_SUCCEEDED      // user gets this when a Premium payment completes
     }
 }

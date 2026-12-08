@@ -12,3 +12,14 @@ app:
     window-ms: 10000
   outbox:
     poll-interval-ms: 200  # publish quickly so tests don't wait long
+  files:
+    storage-dir: ${java.io.tmpdir}/smartchat-test-uploads
+    signing-secret: test-only-file-url-signing-secret-0123456789
+    free-max-upload-size: 1MB     # small limits so the size tests stay fast
+    premium-max-upload-size: 2MB
+    avatar-max-upload-size: 1MB
+    orphan-ttl: 0s                # the cleanup test deletes unsent uploads straight away
+  google:
+    client-id: test-client-id.apps.googleusercontent.com
+  billing:
+    webhook-secret: whsec_test_only_webhook_secret_0123456789
