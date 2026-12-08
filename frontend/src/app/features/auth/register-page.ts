@@ -11,6 +11,8 @@ import { AuthService } from '../../core/auth/auth.service';
 import { safeReturnUrl } from '../../core/auth/return-url';
 import { applyServerErrors } from '../../core/http/form-errors';
 
+import { ThemeToggle } from '../../shared/theme-toggle';
+import { AuthShowcase } from './auth-showcase';
 import { GoogleSignIn } from './google-sign-in';
 @Component({
   selector: 'app-register-page',
@@ -22,9 +24,12 @@ import { GoogleSignIn } from './google-sign-in';
     MatIconModule,
     MatInputModule,
     MatProgressSpinnerModule,
+    AuthShowcase,
     GoogleSignIn,
+    ThemeToggle,
   ],
   templateUrl: './register-page.html',
+  styleUrl: './auth-page.scss',
 })
 export class RegisterPage {
   private readonly auth = inject(AuthService);

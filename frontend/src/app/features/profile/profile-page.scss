@@ -1,12 +1,26 @@
+// A gradient cover across the top of the card, with the photo overlapping its edge.
 .photo-card {
+  position: relative;
+  overflow: hidden;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 24px;
+  padding-top: 52px;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: 100px;
+    background: var(--sc-voice);
+  }
 }
 
 .photo {
   position: relative;
   flex: none;
+  border-radius: 50%;
+  box-shadow: 0 0 0 5px var(--sc-panel);
 }
 
 .big {
@@ -26,13 +40,16 @@
 
 .photo-text {
   min-width: 0;
+  padding-top: 62px;
 
   .name {
     display: flex;
     align-items: center;
     gap: 4px;
     margin: 0;
-    font: var(--mat-sys-title-large);
+    font: var(--mat-sys-headline-small);
+    font-weight: 750;
+    letter-spacing: -0.02em;
   }
 
   p {
@@ -100,7 +117,12 @@
 @media (max-width: 600px) {
   .photo-card {
     flex-direction: column;
+    align-items: center;
     text-align: center;
+
+    .photo-text {
+      padding-top: 0;
+    }
 
     .name,
     .photo-actions {

@@ -18,6 +18,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ChatMessage } from '../../../core/api/models';
+import { avatarHue } from '../../../core/ui/avatar';
 import { fileIcon, fileUrl, formatBytes } from '../../../core/ui/files';
 import { MarkdownView } from '../../../shared/markdown';
 import { UserAvatar } from '../../../shared/user-avatar';
@@ -65,6 +66,8 @@ export class MessageItemComponent {
 
   protected readonly message = computed(() => this.item().message);
   protected readonly mine = computed(() => this.message().senderUsername === this.me());
+  /** The sender's name in their avatar colour. */
+  protected readonly senderHue = computed(() => avatarHue(this.message().senderUsername));
   /** SmartBot's answers are Markdown and get an "AI" badge. */
   protected readonly isBot = computed(() => this.message().senderType === 'BOT');
   protected readonly copied = signal(false);

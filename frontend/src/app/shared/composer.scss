@@ -1,6 +1,10 @@
 :host {
+  // Lines up with the centred message column (--chat-column) on wide screens, keeps clear of the
+  // SmartBot button (--launcher-space), and uses tighter gaps inside the floating chat.
+  --gap: var(--composer-gap, 20px);
+  --side: calc(max(0px, (100% - var(--chat-column, 100%)) / 2) + var(--gap));
   display: block;
-  margin: 0 20px 20px;
+  margin: 0 max(var(--side), var(--launcher-space, 0px)) var(--gap) var(--side);
 }
 
 .reply-bar {
@@ -8,10 +12,10 @@
   align-items: center;
   gap: 8px;
   padding: 4px 4px 4px 16px;
-  border: 1px solid var(--mat-sys-outline);
+  border: 1px solid var(--sc-edge);
   border-bottom: 0;
   border-radius: 16px 16px 0 0;
-  background: var(--mat-sys-surface-container);
+  background: var(--sc-panel);
   font: var(--mat-sys-body-small);
   color: var(--mat-sys-on-surface-variant);
 
@@ -33,14 +37,20 @@
   display: flex;
   align-items: flex-end;
   gap: 4px;
-  padding: 8px 8px 8px 4px;
-  border: 1px solid var(--mat-sys-outline);
-  border-radius: 24px;
-  background: var(--mat-sys-surface-container-lowest);
+  padding: 6px 6px 6px 4px;
+  border: 1px solid var(--sc-edge);
+  border-radius: 28px;
+  background: var(--sc-bubble);
+  box-shadow: 0 16px 36px -22px rgb(36 16 120 / 0.6);
+  transition:
+    border-color 150ms,
+    box-shadow 150ms;
 
   &:focus-within {
     border-color: var(--mat-sys-primary);
-    box-shadow: 0 0 0 1px var(--mat-sys-primary);
+    box-shadow:
+      0 0 0 3px color-mix(in srgb, var(--mat-sys-primary) 18%, transparent),
+      0 16px 36px -22px rgb(36 16 120 / 0.6);
   }
 
   textarea {
@@ -61,8 +71,16 @@
     color: var(--mat-sys-error);
   }
 
+  // Lights up in the gradient once there's something to send.
   .send:not([disabled]) {
-    color: var(--mat-sys-primary);
+    color: #fff;
+    background: var(--sc-voice);
+    box-shadow: var(--sc-glow);
+    transition: transform 120ms;
+
+    &:active {
+      transform: scale(0.9);
+    }
   }
 
   .attach {
@@ -86,10 +104,10 @@
   align-items: center;
   gap: 12px;
   padding: 8px 4px 8px 12px;
-  border: 1px solid var(--mat-sys-outline);
+  border: 1px solid var(--sc-edge);
   border-bottom: 0;
   border-radius: 16px 16px 0 0;
-  background: var(--mat-sys-surface-container);
+  background: var(--sc-panel);
 
   &.has-reply {
     border-radius: 0;

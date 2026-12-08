@@ -3,6 +3,7 @@
   class="message"
   [class.grouped]="!item().showHeader"
   [class.editing]="editing()"
+  [class.mine]="mine()"
   tabindex="0"
 >
   @if (item().showHeader) {
@@ -27,7 +28,13 @@
   <div class="message-body">
     @if (item().showHeader) {
       <div class="message-meta">
-        <button type="button" class="sender" [class.me]="mine()" (click)="openProfile()">
+        <button
+          type="button"
+          class="sender"
+          [class.me]="mine()"
+          [style.--hue]="senderHue()"
+          (click)="openProfile()"
+        >
           {{ msg.senderUsername }}
         </button>
         @if (isBot()) {
@@ -43,7 +50,6 @@
     }
     @if (msg.replyToId && !msg.isDeleted) {
       <div class="reply-preview">
-        <mat-icon aria-hidden="true">reply</mat-icon>
         <strong>{{ msg.replyToSenderUsername }}</strong>
         <span>{{ msg.replyToContent }}</span>
       </div>

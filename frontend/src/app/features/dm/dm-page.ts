@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
@@ -8,6 +9,7 @@ import {
   computed,
   inject,
   input,
+  output,
   signal,
   viewChild,
 } from '@angular/core';
@@ -37,6 +39,9 @@ import { UsersApi } from '../../core/api/users-api';
 import { AuthService } from '../../core/auth/auth.service';
 import { problemMessage } from '../../core/http/problem-detail';
 import { RealtimeService } from '../../core/realtime/realtime.service';
+import { ChatLayout } from '../../core/ui/chat-layout';
+import { BotFace } from '../../shared/bot-face';
+import { ChatDetails } from '../../shared/chat-details';
 import { Composer, ComposerMessage, ReplyTarget } from '../../shared/composer';
 import { MarkdownView } from '../../shared/markdown';
 import { UserAvatar } from '../../shared/user-avatar';
@@ -99,6 +104,9 @@ type DmEvent =
 @Component({
   selector: 'app-dm-page',
   imports: [
+    BotFace,
+    ChatDetails,
+    DatePipe,
     RouterLink,
     MatButtonModule,
     MatIconModule,
@@ -110,6 +118,7 @@ type DmEvent =
     TypingIndicator,
     UserAvatar,
   ],
+  host: { class: 'chat-surface doodles', '[class.embedded]': 'embedded()' },
   templateUrl: './dm-page.html',
   styleUrl: './dm-page.scss',
 })
@@ -137,6 +146,20 @@ export class DmPage {
 
   /** The :userId route param. */
   readonly userId = input.required<string>();
+  /** ?prompt= (or the floating SmartBot's idea): put it in the box, ready to send. */
+  readonly prompt = input<string | null>();
+  /** The prompt is in the box now (the floating chat then forgets it). */
+  readonly prompted = output<void>();
+  private prefilled: string | null = null;
+  /**
+   * Inside the floating SmartBot chat: no header (the panel has its own), no details panel, and
+   * the browser tab's title stays as it is.
+   */
+  readonly embedded = input(false);
+  protected readonly layout = inject(ChatLayout);
+  protected readonly showDetails = computed(() => this.layout.detailsOpen() && !this.embedded());
+  /** The conversation this view told the store it's showing. */
+  private openId: number | null = null;
 
   protected readonly state = signal<LoadState>({ status: 'loading' });
   protected readonly user = computed(() => {
@@ -147,7 +170,7 @@ export class DmPage {
     const state = this.state();
     return state.status === 'error' ? state.message : null;
   });
-  private readonly messages = signal<ChatMessage[]>([]);
+  protected readonly messages = signal<ChatMessage[]>([]);
   protected readonly items = computed(() => toMessageItems(this.messages()));
   protected readonly hasOlder = signal(false);
   protected readonly loadingOlder = signal(false);
@@ -212,6 +235,18 @@ export class DmPage {
       }
     }, 1000);
 
+    afterRenderEffect(() => {
+      const prompt = this.prompt();
+      const composer = this.composer();
+      if (!prompt) {
+        this.prefilled = null; // the same idea can be picked again later
+      } else if (composer && this.isBot() && prompt !== this.prefilled) {
+        this.prefilled = prompt;
+        composer.prefill(prompt);
+        this.prompted.emit();
+      }
+    });
+
     afterRenderEffect({
       write: () => {
         this.items();
@@ -232,7 +267,9 @@ export class DmPage {
     inject(DestroyRef).onDestroy(() => {
       clearInterval(pruneTimer);
       this.onTyping(false);
-      this.store.setActive(null);
+      if (this.openId !== null) {
+        this.store.close(this.openId);
+      }
     });
   }
 
@@ -278,7 +315,11 @@ export class DmPage {
     this.replyTo.set(null);
     this.pinnedToBottom = true;
     this.composer()?.reset();
-    this.store.setActive(userId);
+    if (this.openId !== null) {
+      this.store.close(this.openId);
+    }
+    this.store.open(userId);
+    this.openId = userId;
   }
 
   private handle(event: DmEvent): void {
@@ -289,7 +330,9 @@ export class DmPage {
           mergeMessages(current, [...event.messages].reverse().map(dmToChatMessage)),
         );
         this.hasOlder.set(event.messages.length === PAGE_SIZE);
-        this.title.setTitle(`${event.user.username} · SmartChat`);
+        if (!this.embedded()) {
+          this.title.setTitle(`${event.user.username} · SmartChat`);
+        }
         this.state.set({ status: 'ready', user: event.user });
         break;
       case 'history':

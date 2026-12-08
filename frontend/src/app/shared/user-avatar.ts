@@ -1,30 +1,30 @@
 import { Component, computed, input, linkedSignal } from '@angular/core';
-import { MatIconModule } from '@angular/material/icon';
 import { avatarHue, initials } from '../core/ui/avatar';
 import { fileUrl } from '../core/ui/files';
+import { BotFace } from './bot-face';
 
 /**
  * A round avatar: the user's photo when they have one, otherwise their initials on a colour that
- * stays the same for each name (a robot for SmartBot, the AI assistant). The host element carries the global `.avatar` class, so pages can
+ * stays the same for each name (SmartBot's robot face for the AI assistant). The host element carries the global `.avatar` class, so pages can
  * size it with their own CSS exactly like the plain initials avatars.
  */
 @Component({
   selector: 'app-avatar',
-  imports: [MatIconModule],
+  imports: [BotFace],
   template: `
     @if (src(); as url) {
       <img [src]="url" alt="" (error)="failed.set(true)" />
     } @else if (bot()) {
-      <mat-icon>smart_toy</mat-icon>
+      <app-bot-face />
     } @else {
       {{ letters() }}
     }
   `,
   styles: `
-    mat-icon {
-      width: 20px;
-      height: 20px;
-      font-size: 20px;
+    app-bot-face {
+      width: 100%;
+      height: 100%;
+      background: none;
     }
 
     img {

@@ -1,0 +1,146 @@
+:host {
+  color-scheme: dark;
+  overflow: hidden;
+  display: none;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 40px;
+  padding: 36px clamp(32px, 5vw, 72px) 48px;
+  background: var(--sc-rail);
+  color: var(--mat-sys-on-surface);
+
+  &::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    bottom: -260px;
+    left: -180px;
+    width: 640px;
+    height: 640px;
+    border-radius: 50%;
+    background: var(--sc-voice);
+    filter: blur(110px);
+    opacity: 0.5;
+  }
+
+  @media (min-width: 960px) {
+    display: flex;
+  }
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pitch {
+  max-width: 560px;
+
+  h2 {
+    margin: 0;
+    font-family: var(--sc-font-display);
+    font-size: clamp(40px, 4.4vw, 64px);
+    line-height: 1;
+    font-weight: 800;
+    letter-spacing: -0.035em;
+  }
+
+  p {
+    max-width: 46ch;
+    margin: 20px 0 0;
+    font: var(--mat-sys-body-large);
+    color: rgb(255 255 255 / 0.72);
+  }
+}
+
+.demo {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 480px;
+}
+
+.line {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+
+  &.mine {
+    justify-content: flex-end;
+  }
+}
+
+.face {
+  --hue: 260;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  font: var(--mat-sys-label-medium);
+  font-weight: 700;
+  color: hsl(var(--hue) 90% 88%);
+  background: hsl(var(--hue) 50% 32%);
+
+  &.bot {
+    color: #fff;
+    background: var(--sc-voice);
+  }
+
+  mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+  }
+}
+
+.bubble {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 20px 20px 20px 6px;
+  background: rgb(255 255 255 / 0.09);
+  border: 1px solid rgb(255 255 255 / 0.08);
+  font: var(--mat-sys-body-medium);
+
+  &.file {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border: 0;
+    border-radius: 20px 20px 6px 20px;
+    background: var(--sc-voice);
+    box-shadow: var(--sc-glow);
+    color: #fff;
+
+    span {
+      display: flex;
+      flex-direction: column;
+    }
+
+    small {
+      opacity: 0.8;
+    }
+  }
+
+  &.ai {
+    border: 1.5px solid transparent;
+    background:
+      linear-gradient(#221c4d, #221c4d) padding-box,
+      var(--sc-voice) border-box;
+  }
+}
+
+.typing {
+  display: flex;
+  gap: 4px;
+  padding-left: 44px;
+
+  span {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: rgb(255 255 255 / 0.5);
+  }
+}

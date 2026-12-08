@@ -6,26 +6,35 @@
   height: 100%;
 }
 
-.dm-header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 20px;
-  border-bottom: 1px solid var(--mat-sys-outline-variant);
+// Inside the floating SmartBot chat: tighter spacing, smaller intro.
+:host(.embedded) {
+  --composer-gap: 12px;
+  --message-inset: 12px;
 
-  .dm-title {
-    h1 {
-      margin: 0;
+  .chat-main {
+    --launcher-space: 0px;
+  }
+
+  .assistant-intro {
+    padding: 24px 16px;
+
+    h2 {
       font: var(--mat-sys-title-large);
-      font-weight: 600;
+      font-weight: 700;
     }
 
-    p {
-      margin: 0;
-      font: var(--mat-sys-body-small);
-      color: var(--mat-sys-on-surface-variant);
+    .suggestions button {
+      height: auto;
+      min-height: 36px;
+      padding-block: 6px;
+      white-space: normal;
+      text-align: left;
     }
   }
+}
+
+.dm-header .dm-title {
+  min-width: 0;
 }
 
 .dm-actions {
@@ -35,7 +44,7 @@
 .messages {
   flex: 1;
   overflow-y: auto;
-  padding: 12px 0 16px;
+  padding: 8px 0 16px;
 }
 
 .older {
@@ -66,8 +75,8 @@
 // An answer while it's being written; replaced by the real message when it's saved.
 .draft {
   display: flex;
-  gap: 12px;
-  padding: 6px 20px;
+  gap: 10px;
+  padding: 6px var(--message-inset, 20px);
 
   .draft-body {
     flex: 1;
@@ -86,10 +95,19 @@
     }
   }
 
+  // Styled like SmartBot's saved answers (message-item.scss).
   .draft-text {
     display: block;
-    max-width: 72ch;
-    margin-top: 2px;
+    width: fit-content;
+    max-width: min(100%, 72ch);
+    box-sizing: border-box;
+    margin-top: 4px;
+    padding: 10px 16px;
+    border: 1.5px solid transparent;
+    border-radius: 6px 20px 20px;
+    background:
+      linear-gradient(var(--sc-bubble), var(--sc-bubble)) padding-box,
+      var(--sc-voice) border-box;
     font: var(--mat-sys-body-large);
   }
 }

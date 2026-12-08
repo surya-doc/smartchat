@@ -67,10 +67,7 @@ export class NotificationStore {
       // The user is now a member: show the room in the sidebar straight away.
       this.rooms.load({ quiet: true });
     }
-    if (
-      notification.type === 'DIRECT_MESSAGE' &&
-      notification.referenceId === this.dms.activeUserId()
-    ) {
+    if (notification.type === 'DIRECT_MESSAGE' && this.dms.isOpen(notification.referenceId)) {
       // The user is already looking at that conversation: nothing to announce.
       this.markRead(notification);
       return;

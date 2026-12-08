@@ -84,12 +84,25 @@ describe('DmStore', () => {
   it('keeps the open conversation read and tells the server', () => {
     vi.useFakeTimers();
     const { store, realtime, api } = setup();
-    store.setActive(2);
+    store.open(2);
     expect(api.markRead).toHaveBeenCalledWith(2);
     realtime.push('/user/queue/dm', dm(12, BOB, ME, 'are you there?'));
     expect(store.unreadFor(2)).toBe(0);
     vi.advanceTimersByTime(1000);
     expect(api.markRead).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps a conversation open until every view showing it has closed', () => {
+    const { store, realtime } = setup();
+    store.open(2); // e.g. the floating SmartBot chat
+    store.open(2); // and the same conversation as a page
+    store.close(2);
+    realtime.push('/user/queue/dm', dm(14, BOB, ME, 'still here?'));
+    expect(store.unreadFor(2)).toBe(0);
+
+    store.close(2);
+    realtime.push('/user/queue/dm', dm(15, BOB, ME, 'hello?'));
+    expect(store.unreadFor(2)).toBe(1);
   });
 
   it('passes every DM on to the open page', () => {
