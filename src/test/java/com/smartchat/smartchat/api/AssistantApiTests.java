@@ -27,6 +27,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -57,13 +59,17 @@ class AssistantApiTests extends IntegrationTestBase {
         when(assistantModel.displayName()).thenReturn("test-model (localhost)");
     }
 
+    /**
+     * doAnswer().when() rather than when().thenAnswer(): the latter calls reply() while stubbing,
+     * which runs any earlier stub (with a null callback) when a test sets a second answer.
+     */
     @SuppressWarnings("unchecked")
     private void modelAnswers(String text) {
-        when(assistantModel.reply(anyList(), any())).thenAnswer(invocation -> {
+        doAnswer(invocation -> {
             Consumer<String> onText = invocation.getArgument(1);
             onText.accept(text);
             return new ModelReply(text, 12, 3);
-        });
+        }).when(assistantModel).reply(anyList(), any());
     }
 
     @Test
@@ -188,8 +194,8 @@ class AssistantApiTests extends IntegrationTestBase {
     void aModelFailureIsAnsweredWithAnApology() throws Exception {
         TestUser alice = registerUser();
         long botId = botId(alice);
-        when(assistantModel.reply(anyList(), any()))
-                .thenThrow(new AssistantModelException("I've hit my AI service's free usage limit for now.", "HTTP 429"));
+        doThrow(new AssistantModelException("I've hit my AI service's free usage limit for now.", "HTTP 429"))
+                .when(assistantModel).reply(anyList(), any());
 
         long questionId = ask(alice, botId, "Tell me a joke");
 
